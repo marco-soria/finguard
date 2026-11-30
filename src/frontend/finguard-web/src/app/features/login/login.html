@@ -1,15 +1,26 @@
 <section class="login" aria-labelledby="login-title">
-  <h2 id="login-title">Sign in (development)</h2>
-  <p>This screen exists only for local development. Choose a seeded user to sign in.</p>
-  <ul class="login-users">
-    @for (user of users; track user.id) {
-      <li>
-        <button matButton="filled" type="button" [disabled]="busy()" (click)="signIn(user.id)">
-          Sign in as {{ user.label }}
-        </button>
-      </li>
-    }
-  </ul>
+  @if (mode === 'entra') {
+    <h2 id="login-title">Sign in</h2>
+    <p>
+      Sign in or create an account with your email address. We send you a one-time code; no password
+      is needed.
+    </p>
+    <button matButton="filled" type="button" [disabled]="busy()" (click)="signIn('')">
+      Sign in
+    </button>
+  } @else {
+    <h2 id="login-title">Sign in (development)</h2>
+    <p>This screen exists only for local development. Choose a seeded user to sign in.</p>
+    <ul class="login-users">
+      @for (user of users; track user.id) {
+        <li>
+          <button matButton="filled" type="button" [disabled]="busy()" (click)="signIn(user.id)">
+            Sign in as {{ user.label }}
+          </button>
+        </li>
+      }
+    </ul>
+  }
   @if (error(); as message) {
     <p class="login-error" role="alert">{{ message }}</p>
   }

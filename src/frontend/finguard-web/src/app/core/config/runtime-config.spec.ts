@@ -1,0 +1,102 @@
+import {
+  LOCAL_RUNTIME_CONFIG_PATH,
+  loadRuntimeConfig,
+  parseRuntimeConfig,
+  RUNTIME_CONFIG_PATH,
+  RuntimeConfigError,
+} from './runtime-config';
+import { renderStartupError } from './startup-error';
+
+const entra = {
+  mode: 'entra',
+  clientId: '00000000-0000-4000-8000-0000000000b1',
+  authority: 'https://example.ciamlogin.com/00000000-0000-4000-8000-0000000000e1',
+  apiScope: 'api://00000000-0000-4000-8000-0000000000a1/access_as_user',
+  redirectUri: 'http://localhost:4200',
+};
+
+function json(body: unknown): Response {
+  return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+}
+
+// Dev servers answer unknown paths with index.html and 200.
+const html = () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } });
+
+function serving(files: Record<string, () => Response>) {
+  return vi.fn((path: string) =>
+    Promise.resolve(files[path]?.() ?? new Response('', { status: 404 })),
+  );
+}
+
+describe('loadRuntimeConfig', () => {
+  it('uses the committed dev config when no local override exists', async () => {
+    const fetchFn = serving({
+      [LOCAL_RUNTIME_CONFIG_PATH]: html,
+      [RUNTIME_CONFIG_PATH]: () => json({ auth: { mode: 'dev' } }),
+    });
+
+    expect(await loadRuntimeConfig(fetchFn)).toEqual({ auth: { mode: 'dev' } });
+  });
+
+  it('prefers the local override when it is served', async () => {
+    const fetchFn = serving({
+      [LOCAL_RUNTIME_CONFIG_PATH]: () => json({ auth: entra }),
+      [RUNTIME_CONFIG_PATH]: () => json({ auth: { mode: 'dev' } }),
+    });
+
+    expect(await loadRuntimeConfig(fetchFn)).toEqual({ auth: entra });
+    expect(fetchFn).not.toHaveBeenCalledWith(RUNTIME_CONFIG_PATH, expect.anything());
+  });
+
+  it('fails clearly when the committed file is missing', async () => {
+    await expect(loadRuntimeConfig(serving({}))).rejects.toThrow(RuntimeConfigError);
+  });
+
+  it('fails clearly when a served file is not JSON', async () => {
+    const fetchFn = serving({
+      [RUNTIME_CONFIG_PATH]: () =>
+        new Response('{ nope', { headers: { 'content-type': 'application/json' } }),
+    });
+
+    await expect(loadRuntimeConfig(fetchFn)).rejects.toThrow('is not valid JSON');
+  });
+});
+
+describe('parseRuntimeConfig', () => {
+  it.each([
+    [null, '"auth" is missing'],
+    [{ auth: { mode: 'magic' } }, '"auth.mode"'],
+    [{ auth: { ...entra, clientId: ' ' } }, '"auth.clientId" is required'],
+    [{ auth: { ...entra, apiScope: undefined } }, '"auth.apiScope" is required'],
+    [{ auth: { ...entra, authority: 'not a url' } }, '"auth.authority" must be an absolute URL'],
+    [{ auth: { ...entra, redirectUri: 'http://finguard.example' } }, 'must use https'],
+  ])('rejects %j', (value, reason) => {
+    expect(() => parseRuntimeConfig(value)).toThrow(reason);
+  });
+
+  it('keeps only the dev mode for a dev config', () => {
+    expect(parseRuntimeConfig({ auth: { mode: 'dev', clientId: 'ignored' } })).toEqual({
+      auth: { mode: 'dev' },
+    });
+  });
+});
+
+describe('renderStartupError', () => {
+  it('replaces the page with an alert naming the configuration problem', () => {
+    document.body.innerHTML = '<app-root></app-root>';
+
+    renderStartupError(document, new RuntimeConfigError('"auth" is missing.'));
+
+    const alert = document.querySelector('[role="alert"]');
+    expect(alert?.querySelector('h1')?.textContent).toBe('FinGuard cannot start');
+    expect(alert?.textContent).toContain('"auth" is missing.');
+    expect(document.querySelector('app-root')).toBeNull();
+  });
+
+  it('shows a generic sentence for other errors', () => {
+    renderStartupError(document, new Error('internal detail'));
+
+    expect(document.body.textContent).not.toContain('internal detail');
+    expect(document.body.textContent).toContain('unexpected error');
+  });
+});

@@ -1,7 +1,9 @@
-import { AuthProvider, AuthSession, AuthUser } from './auth-provider';
+import { AuthMode, AuthProvider, AuthSession, AuthUser } from './auth-provider';
 
 /** Test double for specs: an in-memory provider. Not registered by the app. */
 export class FakeAuthProvider extends AuthProvider {
+  mode: AuthMode = 'dev';
+
   readonly users: readonly AuthUser[] = [
     { id: 'alice', label: 'Alice' },
     { id: 'bob', label: 'Bob' },
@@ -19,8 +21,15 @@ export class FakeAuthProvider extends AuthProvider {
     return this.stored;
   }
 
+  refreshed: AuthSession | null = null;
+
   restore(): AuthSession | null {
     return this.stored;
+  }
+
+  override refresh(): Promise<AuthSession | null> {
+    this.stored = this.refreshed;
+    return Promise.resolve(this.refreshed);
   }
 
   signOut(): void {

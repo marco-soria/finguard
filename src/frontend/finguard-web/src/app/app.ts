@@ -6,7 +6,8 @@ import { MatToolbar } from '@angular/material/toolbar';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { catchError, map, Observable, of, startWith, switchMap } from 'rxjs';
-import { TenancyApi } from './core/api/tenancy-api';
+import { NOT_PROVISIONED, TenancyApi } from './core/api/tenancy-api';
+import { ApiError } from './core/http/api-error';
 import { AuthService } from './core/auth/auth.service';
 import { ThemeService } from './core/theme/theme.service';
 import { SiteFooter } from './shared/site-footer/site-footer';
@@ -53,7 +54,12 @@ export class App {
   private loadTenant(): Observable<TenantState> {
     return this.tenancy.getCurrentTenant().pipe(
       map((t): TenantState => ({ status: 'loaded', name: t.tenantName })),
-      catchError(() => of<TenantState>({ status: 'error' })),
+      // No organization yet: the interceptor routes to onboarding, so the toolbar shows nothing.
+      catchError((error: unknown) =>
+        of<TenantState>({
+          status: error instanceof ApiError && error.code === NOT_PROVISIONED ? 'idle' : 'error',
+        }),
+      ),
       startWith<TenantState>({ status: 'loading' }),
     );
   }

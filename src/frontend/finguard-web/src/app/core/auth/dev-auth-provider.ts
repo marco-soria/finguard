@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { AuthProvider, AuthSession, AuthUser } from './auth-provider';
+import { AuthProvider, AuthSession, AuthUser, isExpired } from './auth-provider';
 
 export const DEV_SESSION_KEY = 'finguard.dev-session';
 
@@ -13,9 +13,13 @@ export const DEV_SESSION_KEY = 'finguard.dev-session';
 export class DevAuthProvider extends AuthProvider {
   private readonly http = inject(HttpClient);
 
+  readonly mode = 'dev' as const;
+
+  // Carol has no tenant: every sign-in is a new identity that lands on onboarding (D-373).
   readonly users: readonly AuthUser[] = [
     { id: 'alice', label: 'Alice' },
     { id: 'bob', label: 'Bob' },
+    { id: 'carol', label: 'Carol (new organization)' },
   ];
 
   async signIn(user: string): Promise<AuthSession> {
@@ -26,7 +30,7 @@ export class DevAuthProvider extends AuthProvider {
 
   restore(): AuthSession | null {
     const session = parseSession(sessionStorage.getItem(DEV_SESSION_KEY));
-    if (session === null || !(Date.parse(session.expiresAt) > Date.now())) {
+    if (session === null || isExpired(session)) {
       sessionStorage.removeItem(DEV_SESSION_KEY);
       return null;
     }
