@@ -56,7 +56,7 @@ app.UseAuthorization();
 
 app.MapDefaultEndpoints();
 app.MapFinGuardApiDocs();
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() && app.UsesDevTokenIssuer())
 {
     app.MapDevTokenEndpoints();
 }

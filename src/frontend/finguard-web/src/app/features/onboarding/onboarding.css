@@ -1,0 +1,12 @@
+.onboarding {
+  max-width: 32rem;
+}
+
+.onboarding-field {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.onboarding-error {
+  color: var(--mat-sys-error);
+}

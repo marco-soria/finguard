@@ -45,6 +45,19 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Check the Entra variables
+        env:
+          ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          ENTRA_TENANT_SUBDOMAIN: ${{ vars.ENTRA_TENANT_SUBDOMAIN }}
+          ENTRA_API_CLIENT_ID: ${{ vars.ENTRA_API_CLIENT_ID }}
+        # Fails before deploying instead of publishing an Api that cannot start (D-372). Names only, never values.
+        run: |
+          missing=0
+          for name in ENTRA_TENANT_ID ENTRA_TENANT_SUBDOMAIN ENTRA_API_CLIENT_ID; do
+            if [ -z "${!name}" ]; then echo "::error::The production environment variable ${name} is not set."; missing=1; fi
+          done
+          exit $missing
+
       - name: Deploy with aspire deploy
         env:
           Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -55,6 +68,10 @@ jobs:
           Azure__AllowResourceGroupCreation: "false"
           # Reuse the azure/login session instead of probing every credential type.
           Azure__CredentialSource: AzureCli
+          # Entra External ID identifiers (not secrets, D-371): the AppHost's entra-* parameters.
+          Entra__TenantId: ${{ vars.ENTRA_TENANT_ID }}
+          Entra__TenantSubdomain: ${{ vars.ENTRA_TENANT_SUBDOMAIN }}
+          Entra__ApiClientId: ${{ vars.ENTRA_API_CLIENT_ID }}
         run: >-
           aspire deploy
           --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj
@@ -63,6 +80,7 @@ jobs:
           --nologo
 
       - name: Smoke test GET /health
+        id: health
         env:
           RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
         run: |
@@ -76,9 +94,23 @@ jobs:
             echo "Attempt ${attempt}: /health answered ${status}"
             if [ "$status" = "200" ]; then
               echo "### Deployed: ${url}" >> "$GITHUB_STEP_SUMMARY"
+              echo "url=${url}" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             sleep 10
           done
           echo "::error::/health did not answer 200 within five minutes."
           exit 1
+
+      - name: Smoke test 401 without a valid token
+        env:
+          API_URL: ${{ steps.health.outputs.url }}
+        run: |
+          endpoint="${API_URL}/api/v1/tenancy/me"
+          anonymous=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 "$endpoint")
+          garbage=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30             --header 'Authorization: Bearer not-a-token' "$endpoint")
+          echo "No token: ${anonymous}; garbage token: ${garbage}"
+          if [ "$anonymous" != "401" ] || [ "$garbage" != "401" ]; then
+            echo "::error::A business endpoint must answer 401 without a valid token."
+            exit 1
+          fi

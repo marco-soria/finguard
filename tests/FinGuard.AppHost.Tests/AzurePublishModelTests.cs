@@ -47,13 +47,27 @@ public sealed class AzurePublishModelTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Api_PublishMode_RunsInProductionWithTheTemporaryAuthoritySwitch()
+    public async Task Api_PublishMode_RunsInProductionWithoutTheRemovedAuthoritySwitch()
     {
         var environment = await PublishEnvironmentAsync();
 
         Assert.Equal("Production", environment["ASPNETCORE_ENVIRONMENT"]);
-        // Brief #24 removes this switch and this assertion (D-357).
-        Assert.Equal("true", environment["Authentication__AllowMissingAuthority"]);
+        // D-372: the D-357 switch is gone.
+        Assert.DoesNotContain(environment.Keys, k => k.Contains("AllowMissingAuthority", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Api_PublishMode_ValidatesEntraTokensFromTheEntraParameters()
+    {
+        var environment = await PublishEnvironmentAsync();
+
+        // D-370, D-371: the authority on ciamlogin.com and the audience come from the entra-* parameters, never literals.
+        Assert.Equal(
+            "https://{entra-tenant-subdomain.value}.ciamlogin.com/{entra-tenant-id.value}/v2.0",
+            environment["Authentication__Schemes__Bearer__Authority"]);
+        Assert.Equal("{entra-api-client-id.value}", environment["Authentication__Schemes__Bearer__Audience"]);
+        Assert.All(["entra-tenant-id", "entra-tenant-subdomain", "entra-api-client-id"],
+            name => Assert.Single(_model.Resources.OfType<ParameterResource>(), p => p.Name == name));
     }
 
     [Fact]

@@ -48,7 +48,20 @@ committed:
 ```powershell
 aspire publish --apphost src/backend/FinGuard.AppHost -o $env:TEMPinguard-publish
 ```
-Agents may run `aspire publish`; only the owner deploys, through the CD workflow.
+Agents may run `aspire publish`; only the owner deploys, through the CD workflow. Publish mode needs the three Entra
+parameters (ADR-0018). For an inspection, placeholders are enough: set `$env:Entra__TenantId`,
+`$env:Entra__TenantSubdomain` and `$env:Entra__ApiClientId` to dummy values in that shell first.
+
+### Entra mode locally (ADR-0018)
+`aspire run` uses the development sign-in unless the AppHost secret store (see Secrets) sets `Entra:TenantId`. With them set, the Api
+validates Entra tokens (Development included) and `/dev/token` disappears, so E2E does not work in that mode. The web
+app always listens on `http://localhost:4200`, the redirect URI registered in Entra. Full steps, including the
+gitignored `public/runtime-config.local.json`: `docs/runbooks/entra-setup.md`. Create or change that file before
+starting Aspire: the dev server reads `public/` at start. To return to dev mode, remove both:
+```powershell
+aspire secret delete Entra:TenantId --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj
+Remove-Item src/frontend/finguard-web/public/runtime-config.local.json
+```
 
 ### Local model (ADR-0015)
 The model is off by default (D-293). Opt in and the AppHost also starts an `ollama` container with the model

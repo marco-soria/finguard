@@ -31,8 +31,10 @@ A manual deploy of the Api to Azure Container Apps (ADR-0017). One-time setup: `
 | Checkout, .NET SDK | SDK from `global.json` |
 | Aspire CLI | `dotnet tool install --global Aspire.Cli --version 17.0.0` (pinned in `ASPIRE_CLI_VERSION`) |
 | Azure sign-in | `azure/login@v3` with `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (workload identity federation) |
+| Entra variables | Fails before deploying when `ENTRA_TENANT_ID`, `ENTRA_TENANT_SUBDOMAIN` or `ENTRA_API_CLIENT_ID` is not set (names only, never values) |
 | Deploy | `aspire deploy --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj --environment production --non-interactive` |
 | Smoke | Reads the `api` container app's ingress FQDN, polls `GET /health` for up to five minutes, prints the URL in the job summary |
+| Smoke 401 | `GET /api/v1/tenancy/me` without a token and with a garbage bearer token must both answer `401` (ADR-0018) |
 
 The deploy step passes Aspire's Azure settings as environment variables:
 
@@ -44,8 +46,12 @@ The deploy step passes Aspire's Azure settings as environment variables:
 | `Azure__ResourceGroup` | `vars.AZURE_RESOURCE_GROUP` (`rg-finguard-prod-cus`) |
 | `Azure__AllowResourceGroupCreation` | `false`: the owner creates the group |
 | `Azure__CredentialSource` | `AzureCli`: reuse the `azure/login` session |
+| `Entra__TenantId` | `vars.ENTRA_TENANT_ID` (AppHost parameter `entra-tenant-id`, D-371) |
+| `Entra__TenantSubdomain` | `vars.ENTRA_TENANT_SUBDOMAIN` (`entra-tenant-subdomain`) |
+| `Entra__ApiClientId` | `vars.ENTRA_API_CLIENT_ID` (`entra-api-client-id`) |
 
-To preview what a deploy would create without Azure, run `aspire publish` locally (`docs/dev-environment.md`).
+To preview what a deploy would create without Azure, run `aspire publish` locally with placeholder `Entra__*` values
+(`docs/dev-environment.md`). The Entra values are identifiers, not secrets; the setup is in `docs/runbooks/entra-setup.md`.
 
 Lint workflow files locally with the pinned actionlint image (no npx, no pnpm dlx):
 `docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:1.7.12 -color`.

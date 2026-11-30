@@ -4,7 +4,7 @@ using Npgsql;
 
 namespace FinGuard.Api.IntegrationTests;
 
-/// <summary>The Api in <c>Production</c>, configured like Azure apart from the identity provider (#24).</summary>
+/// <summary>The Api in <c>Production</c>, configured like Azure with an unreachable token authority.</summary>
 internal sealed class ProductionApiFactory(string connectionString, Action<IWebHostBuilder>? configure = null)
     : WebApplicationFactory<Program>
 {

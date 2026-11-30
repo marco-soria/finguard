@@ -20,6 +20,7 @@ public static class ResultHttpExtensions
             ErrorType.NotFound => (StatusCodes.Status404NotFound, "Resource not found"),
             ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
             ErrorType.BusinessRule => (StatusCodes.Status422UnprocessableEntity, "Business rule violated"),
+            ErrorType.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Service unavailable"),
             _ => throw new ArgumentOutOfRangeException(nameof(error), error.Type, "Unknown error type."),
         };
 

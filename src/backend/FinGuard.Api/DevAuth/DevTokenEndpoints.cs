@@ -17,7 +17,7 @@ internal static class DevTokenEndpoints
             .WithName("IssueDevToken")
             .WithTags("Development")
             .WithSummary("Development token")
-            .WithDescription("Development only. Issues a token for a seeded user (alice or bob).")
+            .WithDescription("Development only. Issues a token for a seeded user (alice or bob) or for carol, a new user without a tenant each time.")
             .Produces<DevToken>()
             .ProducesProblem(StatusCodes.Status400BadRequest);
         return endpoints;
@@ -25,7 +25,7 @@ internal static class DevTokenEndpoints
 
     private static Result<DevToken> Issue(DevTokenRequest request, DevTokenIssuer issuer, TimeProvider timeProvider) =>
         DevIdentities.Find(request.User) is { } identity
-            ? issuer.CreateToken(identity, timeProvider.GetUtcNow())
+            ? issuer.CreateToken(identity == DevIdentities.Carol ? DevIdentities.NewVisitor() : identity, timeProvider.GetUtcNow())
             : Error.Validation("DevAuth.User.Unknown", "The user is not a seeded development identity.");
 }
 

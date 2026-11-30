@@ -61,6 +61,30 @@ public sealed partial class MessagingRulesTests
     }
 
     [Fact]
+    public void ModuleTypes_CallingHandlersDirectly_AreOnlyTheAllowListedOnboardingEndpoint()
+    {
+        // ADR-0018: Tenancy onboarding runs without Wolverine because no tenant exists yet. Nothing else may.
+        Assert.Single(DirectHandlerCallAllowList);
+        var moduleNames = Modules.Values.Select(m => m.GetName().Name).ToHashSet(StringComparer.Ordinal);
+
+        var calls = Architecture.Classes
+            .Where(c => moduleNames.Contains(c.Assembly.Name.Split(',')[0]))
+            .SelectMany(c => c.GetCalledMethods()
+                .Where(m => m.Name.StartsWith("Handle(", StringComparison.Ordinal)
+                            && m.DeclaringType.Name.EndsWith("Handler", StringComparison.Ordinal)
+                            && OuterType(m.DeclaringType.FullName) != OuterType(c.FullName))
+                .Select(m => $"{OuterType(c.FullName)} -> {OuterType(m.DeclaringType.FullName)}"))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var violations = calls.Except(DirectHandlerCallAllowList, StringComparer.Ordinal).ToList();
+
+        // The scan must see the allowed call, or it would pass without checking anything.
+        Assert.Contains(DirectHandlerCallAllowList[0], calls);
+        Assert.True(violations.Count == 0,
+            $"Send commands through the bus; only the allow-listed onboarding endpoint calls its handler: {string.Join("; ", violations)}");
+    }
+
+    [Fact]
     public void MessageTypes_Always_OverrideToString()
     {
         // R-21 (D-77): Wolverine logs a failed message with ToString(); a record prints every property by default.
@@ -167,6 +191,15 @@ public sealed partial class MessagingRulesTests
 
     private static bool IsCompilerGenerated(Type type) =>
         type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false);
+
+    // Exactly one entry (ADR-0018). Adding a second one fails ModuleTypes_CallingHandlersDirectly_...
+    private static readonly string[] DirectHandlerCallAllowList =
+    [
+        "FinGuard.Tenancy.Features.Onboarding.OnboardOrganizationEndpoint -> FinGuard.Tenancy.Features.Onboarding.OnboardOrganizationHandler",
+    ];
+
+    // Lambdas and async state machines compile to nested types; the outer type is the one that matters.
+    private static string OuterType(string fullName) => fullName.Split('+')[0];
 
     [GeneratedRegex(@"^Invoke(ForTenant)?Async\b")]
     private static partial Regex DirectInvoke();

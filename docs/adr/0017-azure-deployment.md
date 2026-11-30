@@ -53,9 +53,10 @@ External ID) arrives in Brief #24, the SPA in #25.
    (owner approval). It signs in with `azure/login` over OIDC (no client secret) and runs `aspire deploy` into the
    owner's pre-created resource group (`Azure__AllowResourceGroupCreation=false`). It ends with a smoke test that waits
    for `GET /health` = 200 and prints the Api URL. The Aspire CLI is installed as the pinned .NET tool `Aspire.Cli`.
-9. **Until #24 (D-357).** The Api runs as `Production` with `Authentication:AllowMissingAuthority=true`. It starts
-   without a token authority and rejects every bearer token, so business endpoints answer 401. Fail-fast stays the
-   default everywhere else (ADR-0008).
+9. **Identity (D-357, superseded by D-372).** #23 started the Api without a token authority behind a temporary switch.
+   Since #24 the Api validates Entra External ID tokens: the CD passes `ENTRA_*` variables to the AppHost's `entra-*`
+   parameters, and the smoke step also expects 401 for a business endpoint without a token and with a garbage token
+   (ADR-0018).
 
 ## Consequences
 - One model for local and Azure. `aspire publish -o <folder>` shows the generated Bicep without signing in to Azure,

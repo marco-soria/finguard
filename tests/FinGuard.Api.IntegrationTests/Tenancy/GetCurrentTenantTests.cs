@@ -40,7 +40,7 @@ public sealed class GetCurrentTenantTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task GetCurrentTenant_UnprovisionedIdentity_Returns403WithCode()
+    public async Task GetCurrentTenant_UnprovisionedIdentity_Returns404WithCode()
     {
         var stranger = new DevIdentity("mallory", Guid.NewGuid().ToString(), "Mallory", Guid.Empty, "None");
         using var client = fixture.CreateClient(stranger);
@@ -48,8 +48,8 @@ public sealed class GetCurrentTenantTests(ApiFixture fixture)
         using var response = await client.GetAsync(new Uri(Path, UriKind.Relative), _ct);
         using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(_ct));
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("Tenancy.User.NotProvisioned", problem.RootElement.GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("Tenancy.NotProvisioned", problem.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

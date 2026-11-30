@@ -123,7 +123,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal("Tenancy.User.NotProvisioned", problem.RootElement.GetProperty("code").GetString());
+        Assert.Equal("Tenancy.NotProvisioned", problem.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

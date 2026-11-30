@@ -1,0 +1,36 @@
+<section class="onboarding" aria-labelledby="onboarding-title">
+  <h2 id="onboarding-title">Set up your organization</h2>
+  <p>
+    Your account is not linked to an organization yet. Enter its name to create it; you can then
+    upload portfolios.
+  </p>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-form-field appearance="outline" class="onboarding-field">
+      <mat-label>Organization name</mat-label>
+      <input
+        matInput
+        formControlName="name"
+        autocomplete="organization"
+        maxlength="100"
+        aria-describedby="onboarding-hint"
+      />
+      <mat-hint id="onboarding-hint"
+        >2 to 100 characters: letters, digits, spaces and . , &amp; ' ( ) -</mat-hint
+      >
+      @if (name.hasError('required')) {
+        <mat-error>Enter the organization name.</mat-error>
+      } @else if (name.hasError('length')) {
+        <mat-error>Use 2 to 100 characters.</mat-error>
+      } @else if (name.hasError('characters')) {
+        <mat-error
+          >Start with a letter or digit and use only letters, digits, spaces and . , &amp; ' ( )
+          -</mat-error
+        >
+      }
+    </mat-form-field>
+    <button matButton="filled" type="submit" [disabled]="busy()">Create organization</button>
+  </form>
+  @if (error(); as message) {
+    <p class="onboarding-error" role="alert">{{ message }}</p>
+  }
+</section>

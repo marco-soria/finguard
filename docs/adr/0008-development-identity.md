@@ -23,6 +23,10 @@ stack accepts stable packages only.
 - Amendment 2026-11-30 (D-357): until Brief #24, `Authentication:AllowMissingAuthority=true` (default false, set only
   by the AppHost publish model) lets the Api start without `Authority`. It then rejects every bearer token and logs one
   warning. Brief #24 removes the switch.
+- Amendment 2026-11-30 (D-370, D-372, ADR-0018): the switch is removed. With an `Authority` configured, Entra
+  validation applies in every environment, Development included, and `/dev/token` is not mapped. Development tokens
+  carry `scp=access_as_user` like Entra tokens. `carol` is a development visitor with a new subject on every token and no
+  tenant, for the onboarding page.
 
 ## Consequences
 - The SPA can sign in locally with one HTTP call, and tests can issue tokens (including expired or unprovisioned

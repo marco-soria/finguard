@@ -1,22 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
-using FinGuard.Api.DevAuth;
-using FinGuard.Tenancy.Development;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace FinGuard.Api.IntegrationTests;
 
-// What Azure serves before #24 (D-353, D-357): anonymous health endpoints, 401 everywhere else.
+// What Azure serves (D-353, D-372): anonymous health endpoints, 401 everywhere else without a valid token.
 public sealed class ProductionSurfaceTests(ApiFixture fixture)
 {
-    private const string AllowMissingAuthorityKey = "Authentication:AllowMissingAuthority";
-    private const string WarningCategory = "FinGuard.Api.DevAuth.MissingAuthorityWarning";
     private static readonly Uri BusinessEndpoint = new("/api/v1/tenancy/me", UriKind.Relative);
 
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
@@ -91,48 +82,41 @@ public sealed class ProductionSurfaceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Startup_ProductionWithoutAuthorityWithSwitch_ServesHealthRejectsTokensAndWarns()
+    public void Startup_ProductionWithoutAuthorityAndRemovedSwitch_StillThrows()
     {
-        await using var factory = new ProductionApiFactory(fixture.ConnectionString, builder =>
+        // D-372: the D-357 switch is gone; setting its old key changes nothing.
+        using var factory = new ProductionApiFactory(fixture.ConnectionString, builder =>
         {
             WithoutAuthority(builder);
-            builder.UseSetting(AllowMissingAuthorityKey, "true");
-            builder.ConfigureServices(services => services.AddLogging(logging => logging.AddFakeLogging()));
+            builder.UseSetting("Authentication:AllowMissingAuthority", "true");
         });
-        using var client = factory.CreateClient();
-        // A well-formed token signed by another issuer (the development one): there is no key it could match.
-        var foreignToken = fixture.Factory.Services.GetRequiredService<DevTokenIssuer>()
-            .CreateToken(DevIdentities.Alice, TimeProvider.System.GetUtcNow());
 
-        using var health = await client.GetAsync(new Uri("/health", UriKind.Relative), _ct);
-        using var anonymous = await client.GetAsync(BusinessEndpoint, _ct);
-        using var request = new HttpRequestMessage(HttpMethod.Get, BusinessEndpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", foreignToken.AccessToken);
-        using var withToken = await client.SendAsync(request, _ct);
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.Server);
 
-        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, withToken.StatusCode);
-        var warning = Assert.Single(factory.Services.GetFakeLogCollector().GetSnapshot(), r => r.Category == WarningCategory);
-        Assert.Equal(LogLevel.Warning, warning.Level);
-        Assert.Contains(AllowMissingAuthorityKey, warning.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(fixture.ConnectionString, warning.Message, StringComparison.Ordinal);
+        Assert.Contains("Authentication:Schemes:Bearer:Authority", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Startup_ProductionWithAuthorityAndSwitch_IgnoresTheSwitch()
+    public void Startup_ProductionWithoutAudience_Throws()
     {
-        using var factory = new ProductionApiFactory(fixture.ConnectionString, builder =>
-        {
-            builder.UseSetting(AllowMissingAuthorityKey, "true");
-            builder.ConfigureServices(services => services.AddLogging(logging => logging.AddFakeLogging()));
-        });
+        using var factory = new ProductionApiFactory(fixture.ConnectionString,
+            builder => builder.UseSetting("Authentication:Schemes:Bearer:Audience", string.Empty));
 
-        var options = factory.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-            .Get(JwtBearerDefaults.AuthenticationScheme);
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.Server);
 
-        Assert.Equal(ProductionApiFactory.TestAuthority, options.Authority);
-        Assert.DoesNotContain(factory.Services.GetFakeLogCollector().GetSnapshot(), r => r.Category == WarningCategory);
+        Assert.Contains("Authentication:Schemes:Bearer:Audience", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BusinessEndpoint_ProductionGarbageToken_Returns401()
+    {
+        await using var factory = new ProductionApiFactory(fixture.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "not-a-token");
+
+        using var response = await client.GetAsync(BusinessEndpoint, _ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     private static void WithoutAuthority(IWebHostBuilder builder) =>

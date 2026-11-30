@@ -15,9 +15,11 @@ export default class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  protected readonly mode = this.auth.mode;
   protected readonly users = this.auth.users;
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  // Entra: a redirect that did not complete leaves a fixed sentence (blocked storage, cancelled sign-in).
+  protected readonly error = signal<string | null>(this.auth.problem());
 
   protected async signIn(user: string): Promise<void> {
     this.busy.set(true);

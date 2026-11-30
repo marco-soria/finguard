@@ -71,6 +71,6 @@ describe('DevAuthProvider', () => {
   });
 
   it('offers the development users', () => {
-    expect(provider.users.map((u) => u.id)).toEqual(['alice', 'bob']);
+    expect(provider.users.map((u) => u.id)).toEqual(['alice', 'bob', 'carol']);
   });
 });

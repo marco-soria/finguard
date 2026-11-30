@@ -46,7 +46,7 @@ describe('problemDetailsInterceptor', () => {
         title: 'Forbidden',
         status: 403,
         detail: 'The signed-in user is not provisioned to a tenant.',
-        code: 'Tenancy.User.NotProvisioned',
+        code: 'Tenancy.NotProvisioned',
         traceId: '00-abc-def-01',
       },
       403,
@@ -57,7 +57,7 @@ describe('problemDetailsInterceptor', () => {
         403,
         'Forbidden',
         'The signed-in user is not provisioned to a tenant.',
-        'Tenancy.User.NotProvisioned',
+        'Tenancy.NotProvisioned',
         '00-abc-def-01',
       ),
     );

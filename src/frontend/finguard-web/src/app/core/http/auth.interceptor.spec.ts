@@ -75,4 +75,32 @@ describe('authInterceptor', () => {
     await expect(call).rejects.toBeInstanceOf(ApiError);
     expect(auth.isAuthenticated()).toBe(true);
   });
+
+  it('routes to onboarding on Tenancy.NotProvisioned and keeps the session', async () => {
+    const navigate = vi.mocked(TestBed.inject(Router).navigateByUrl);
+    const result = firstValueFrom(http.get('/api/v1/portfolio/submissions'));
+
+    backend
+      .expectOne('/api/v1/portfolio/submissions')
+      .flush(
+        { title: 'Forbidden', status: 403, code: 'Tenancy.NotProvisioned' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+    await expect(result).rejects.toBeInstanceOf(ApiError);
+    expect(navigate).toHaveBeenCalledWith('/onboarding');
+    expect(provider.signOutCalls).toBe(0);
+  });
+
+  it('does not route to onboarding for other 403s', async () => {
+    const navigate = vi.mocked(TestBed.inject(Router).navigateByUrl);
+    const result = firstValueFrom(http.get('/api/v1/portfolio/submissions'));
+
+    backend
+      .expectOne('/api/v1/portfolio/submissions')
+      .flush({ title: 'Forbidden', status: 403 }, { status: 403, statusText: 'Forbidden' });
+
+    await expect(result).rejects.toBeInstanceOf(ApiError);
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

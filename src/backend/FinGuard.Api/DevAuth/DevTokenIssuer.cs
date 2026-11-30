@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using FinGuard.BuildingBlocks.Tenancy;
 using FinGuard.Tenancy.Development;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -30,6 +31,8 @@ public sealed class DevTokenIssuer
             Subject = new ClaimsIdentity([
                 new Claim(JwtRegisteredClaimNames.Sub, identity.Subject),
                 new Claim(JwtRegisteredClaimNames.Name, identity.Name),
+                // Same scope as Entra access tokens, so the scope policy behaves the same in development (D-370).
+                new Claim(AuthorizationPolicies.ScopeClaim, AuthorizationPolicies.RequiredScope),
             ]),
             IssuedAt = issuedAt.UtcDateTime,
             NotBefore = issuedAt.UtcDateTime,

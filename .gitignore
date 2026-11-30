@@ -530,3 +530,6 @@ __screenshots__/
 # Playwright output (src/frontend/finguard-web)
 test-results/
 playwright-report/
+
+# Local Entra runtime config (D-376); never committed.
+src/frontend/finguard-web/public/runtime-config.local.json

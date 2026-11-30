@@ -38,6 +38,7 @@ describe('Login', () => {
 
     const labels = Array.from(element.querySelectorAll('button')).map((b) => b.textContent?.trim());
     expect(labels).toEqual(['Sign in as Alice', 'Sign in as Bob']);
+    expect(element.querySelector('h2')?.textContent).toBe('Sign in (development)');
   });
 
   it('signs in with the chosen user and navigates home', async () => {
@@ -62,5 +63,29 @@ describe('Login', () => {
     const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Validation failed');
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+  });
+
+  it('shows one Sign in button in Entra mode and starts the redirect', async () => {
+    provider.mode = 'entra';
+    const signIn = vi.spyOn(provider, 'signIn');
+    const element = render().nativeElement as HTMLElement;
+
+    const labels = Array.from(element.querySelectorAll('button')).map((b) => b.textContent?.trim());
+    button(element, 'Sign in').click();
+
+    expect(element.querySelector('h2')?.textContent).toBe('Sign in');
+    expect(labels).toEqual(['Sign in']);
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the provider problem from an incomplete sign-in', () => {
+    provider.mode = 'entra';
+    provider.problem = 'Sign-in did not complete. Try again.';
+
+    const element = render().nativeElement as HTMLElement;
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toBe(
+      'Sign-in did not complete. Try again.',
+    );
   });
 });

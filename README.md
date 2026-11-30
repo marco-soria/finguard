@@ -16,7 +16,7 @@ an AI narrative. It is a portfolio project built local-first, at near-zero cost 
 | 3 Compliance | ✓ Done | Domain model and versioned global limit policy ([ADR-0012](docs/adr/0012-compliance-domain-model.md)), evaluation of every accepted submission with `EvaluationCompleted`, result API, result on the submission detail page, light and dark theme (one toolbar button; follows the operating system until you choose) |
 | 4 Advisory | ✓ Done | Deterministic rebalance proposal ([ADR-0013](docs/adr/0013-rebalance-engine.md)) stored with every evaluation, in `EvaluationCompleted`, the API and the detail page. Template narrative for every evaluation, validated against its facts ([ADR-0014](docs/adr/0014-advisory-narrative.md)). Optional AI context paragraph from a local model, with no figures or statuses, shown only when it passes validation ([ADR-0015](docs/adr/0015-model-narrator.md)) |
 | Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21); FG brand mark and favicon set (Brief #22) |
-| 5 Azure | In progress | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23). Next: Entra External ID, the SPA on Static Web Apps, Azure AI Foundry |
+| 5 Azure | In progress | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24). Next: the SPA on Static Web Apps, Azure AI Foundry |
 
 Event flow today: an accepted upload publishes `SubmissionAccepted` (class totals) through the outbox in the same
 transaction, and Compliance stores its own portfolio snapshot from it ([ADR-0011](docs/adr/0011-portfolio-compliance-integration-contract.md)).
@@ -115,6 +115,24 @@ aspire run            # Git Bash: aspire.cmd run
 4. Filter the history by status, cut-off date range or "Current only"; the filters stay in the URL. "Load more" shows
    older submissions, 25 at a time.
 5. Sign in as **Bob** (Globex Insurance): Alice's submissions are not visible.
+6. Sign in as **Carol (new organization)**: a new user without an organization each time. The app opens "Set up your
+   organization"; enter a name and you land on an empty submission history for it.
+
+## Sign-in and privacy
+
+The web app reads `public/runtime-config.json` before it starts ([ADR-0018](docs/adr/0018-identity-entra-external-id.md)):
+- `"mode": "dev"` (the committed file): the development sign-in page with Alice, Bob and Carol. The Api issues the
+  tokens itself, in Development only ([ADR-0008](docs/adr/0008-development-identity.md)). E2E runs in this mode.
+- `"mode": "entra"`: one **Sign in** button. Microsoft Entra External ID signs you up or in with your email address
+  and a one-time code; no password. A signed-in user without an organization goes to "Set up your organization" once.
+
+Privacy: FinGuard stores only the identity's issuer and subject (opaque ids) and the organization name you enter. It
+stores no email address and no name, and the sign-up form collects nothing else. The organization name never appears
+in logs. Account deletion and data export are not available yet; ask the owner to remove an organization.
+
+Local Entra testing (owner, after the Entra tenant exists): put the identifiers in the AppHost secret store (`aspire secret set`) and the
+SPA values in a gitignored `public/runtime-config.local.json`, then start Aspire. The steps are in
+[`docs/runbooks/entra-setup.md`](docs/runbooks/entra-setup.md); the web app always runs on `http://localhost:4200`.
 
 ## API
 
@@ -151,8 +169,9 @@ automatically. `/health` and `/alive` are never limited.
 | `ReadsPerMinute` | every request of a tenant (fixed window) | 120 | 1200 |
 | `AnonymousPerMinute` | every request without a tenant, per client IP (fixed window) | 20 | 300 |
 | `UploadsPerMinute` | `POST /api/v1/portfolio/submissions` per tenant (token bucket, on top of reads) | 10 | 120 |
+| `Tenancy:MaxTenants` | total organizations; `POST /api/v1/tenancy/onboarding` answers `503` `Tenancy.CapacityReached` at the cap | 200 | 100000 |
 
-The values live in the `RateLimiting` configuration section. Counters are kept in memory per replica, so with N
+The rate values live in the `RateLimiting` configuration section; the organization cap lives in `Tenancy`. Counters are kept in memory per replica, so with N
 replicas the effective limit is N times the configured one.
 
 ## Azure
@@ -166,8 +185,10 @@ replicas the effective limit is N times the configured one.
 - a Key Vault
 
 The Api applies its migrations at startup under a database lock and answers `/health` and `/alive` anonymously.
-Until Entra External ID arrives (Brief #24), every business endpoint in Azure answers `401`: no token is accepted
-yet. The SPA moves to Static Web Apps in Brief #25.
+Business endpoints accept only Entra External ID access tokens with the `access_as_user` scope; the CD smoke step
+checks that a call without a token and one with a garbage token answer `401`. The SPA moves to Static Web Apps in
+Brief #25, so until then Entra sign-in is tried locally ([`docs/runbooks/entra-setup.md`](docs/runbooks/entra-setup.md)).
+The Entra external tenant lives in `rg-finguard-shared-cus`, so tearing down `rg-finguard-prod-cus` never deletes it.
 
 Cost: PostgreSQL is in the 12-month free services, Container Apps stays within its free grant at demo traffic, and
 the registry is about 5 USD per month. A 10 USD monthly budget alert is part of the

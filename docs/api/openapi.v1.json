@@ -12,7 +12,7 @@
           "Development"
         ],
         "summary": "Development token",
-        "description": "Development only. Issues a token for a seeded user (alice or bob).",
+        "description": "Development only. Issues a token for a seeded user (alice or bob) or for carol, a new user without a tenant each time.",
         "operationId": "IssueDevToken",
         "requestBody": {
           "content": {
@@ -54,7 +54,7 @@
           "Tenancy"
         ],
         "summary": "Current tenant",
-        "description": "The tenant of the signed-in user, taken from the token.",
+        "description": "The tenant of the signed-in user, taken from the token. Errors: Tenancy.NotProvisioned (404) when the user has no tenant yet.",
         "operationId": "GetCurrentTenant",
         "responses": {
           "401": {
@@ -89,6 +89,88 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenancy/onboarding": {
+      "post": {
+        "tags": [
+          "Tenancy"
+        ],
+        "summary": "Onboard an organization",
+        "description": "Creates the organization (tenant) for a signed-in user who has none yet. Errors: Tenancy.Onboarding.InvalidOrganizationName (400), Tenancy.AlreadyOnboarded (409), Tenancy.CapacityReached (503).",
+        "operationId": "OnboardOrganization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentTenantResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -832,6 +914,20 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "OnboardingRequest": {
+        "required": [
+          "organizationName"
+        ],
+        "type": "object",
+        "properties": {
+          "organizationName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

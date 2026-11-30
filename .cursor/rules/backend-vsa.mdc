@@ -12,6 +12,8 @@ alwaysApply: false
 - Endpoints are Minimal APIs and contain no logic: bind the request, call
   `bus.InvokeForCurrentTenantAsync<Result<T>>(tenant, command, ct)`, map the result with `ToHttpResult()`. Never call
   `InvokeAsync` or `InvokeForTenantAsync` directly (architecture test).
+  Exception: Tenancy onboarding runs without Wolverine because no tenant exists yet (ADR-0018); enforced by the
+  architecture allow-list.
 - Handlers are plain classes with a `Handle` method (Wolverine convention) and return `Result<T>`.
 - Expected failures (validation, business rule, not found, conflict) are `Error` values from BuildingBlocks.
   Throw only for unexpected faults. Never use exceptions for control flow.
@@ -24,9 +26,10 @@ alwaysApply: false
   `tenant_id`. The tenant always comes from `ITenantContext`, never from the request.
 - Module DbContexts derive from `TenantAwareDbContext` (named filter `"Tenant"` + `TenantStampingInterceptor`),
   except Tenancy's, whose tables are global. `IgnoreQueryFilters` is banned (RS0030).
-- Module endpoint groups call `.RequireAuthorization(AuthorizationPolicies.TenantMember)`. Every other endpoint needs
-  an authenticated user (fallback policy); only health checks, `/dev/token` and the API docs (`/openapi`, `/scalar`,
-  mapped only when `Api:Docs:Enabled`) allow anonymous callers.
+- Module endpoint groups call `.RequireAuthorization(AuthorizationPolicies.TenantMember)`, except the Tenancy group:
+  it uses `ApiUser` because onboarding and `tenancy/me` serve callers without a tenant (D-374). Both policies and the
+  fallback require an authenticated user whose `scp` contains `access_as_user` (D-370); only health checks,
+  `/dev/token` and the API docs (`/openapi`, `/scalar`, mapped only when `Api:Docs:Enabled`) allow anonymous callers.
 - Routes (D-302): module groups map under `ApiRoutes.V1` (`/api/v1/<module>`); a route test fails otherwise. API
   changes are additive only (new optional parameters, new response fields); a breaking change needs a `/api/v2`
   decision first.
