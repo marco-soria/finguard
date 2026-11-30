@@ -158,7 +158,7 @@ replicas the effective limit is N times the configured one.
 ## Azure
 
 `aspire deploy`, run by the manual CD workflow, deploys the Api from the AppHost
-([ADR-0017](docs/adr/0017-azure-deployment.md)). It creates these resources in `rg-finguard-prod-eus2` (East US 2):
+([ADR-0017](docs/adr/0017-azure-deployment.md)). It creates these resources in `rg-finguard-prod-cus` (Central US):
 - a Container Apps environment and the `api` container app (scales to zero, at most one replica)
 - Azure Database for PostgreSQL flexible server 18 (B1ms, Microsoft Entra authentication only, no password anywhere)
 - a Basic container registry

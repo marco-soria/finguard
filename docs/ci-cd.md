@@ -40,8 +40,8 @@ The deploy step passes Aspire's Azure settings as environment variables:
 | --- | --- |
 | `Azure__SubscriptionId` | `vars.AZURE_SUBSCRIPTION_ID` |
 | `Azure__TenantId` | `vars.AZURE_TENANT_ID` |
-| `Azure__Location` | `vars.AZURE_LOCATION` (`eastus2`) |
-| `Azure__ResourceGroup` | `vars.AZURE_RESOURCE_GROUP` (`rg-finguard-prod-eus2`) |
+| `Azure__Location` | `vars.AZURE_LOCATION` (`centralus`) |
+| `Azure__ResourceGroup` | `vars.AZURE_RESOURCE_GROUP` (`rg-finguard-prod-cus`) |
 | `Azure__AllowResourceGroupCreation` | `false`: the owner creates the group |
 | `Azure__CredentialSource` | `AzureCli`: reuse the `azure/login` session |
 
