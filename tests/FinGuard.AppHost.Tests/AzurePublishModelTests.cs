@@ -1,0 +1,99 @@
+using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Azure;
+using Aspire.Hosting.Testing;
+using Azure.Provisioning.AppContainers;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FinGuard.AppHost.Tests;
+
+// The AppHost model in publish mode (ADR-0017): built, never started, no Azure call.
+public sealed class AzurePublishModelTests : IAsyncLifetime
+{
+    private DistributedApplication _app = null!;
+    private DistributedApplicationModel _model = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.FinGuard_AppHost>(
+            ["--operation", "publish"], TestContext.Current.CancellationToken);
+        _app = await builder.BuildAsync(TestContext.Current.CancellationToken);
+        _model = _app.Services.GetRequiredService<DistributedApplicationModel>();
+    }
+
+    public async ValueTask DisposeAsync() => await _app.DisposeAsync();
+
+    [Fact]
+    public void Api_PublishMode_ReferencesAzurePostgresAndApplicationInsights()
+    {
+        var references = Api.Annotations.OfType<ResourceRelationshipAnnotation>()
+            .Where(a => a.Type == "Reference")
+            .Select(a => a.Resource)
+            .ToList();
+
+        var database = Assert.Single(references.OfType<AzurePostgresFlexibleServerDatabaseResource>());
+        Assert.Equal("finguard", database.Name);
+        Assert.Single(references.OfType<AzureApplicationInsightsResource>());
+    }
+
+    [Fact]
+    public async Task Api_PublishMode_ReadsKeyVaultWithSecretsUserRoleOnly()
+    {
+        var environment = await PublishEnvironmentAsync();
+        var roles = Assert.Single(Api.Annotations.OfType<RoleAssignmentAnnotation>(), a => a.Target is AzureKeyVaultResource);
+
+        Assert.Contains("kv.outputs.vaultUri", environment["KeyVault__Uri"], StringComparison.Ordinal);
+        Assert.Equal(["KeyVaultSecretsUser"], roles.Roles.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task Api_PublishMode_RunsInProductionWithTheTemporaryAuthoritySwitch()
+    {
+        var environment = await PublishEnvironmentAsync();
+
+        Assert.Equal("Production", environment["ASPNETCORE_ENVIRONMENT"]);
+        // Brief #24 removes this switch and this assertion (D-357).
+        Assert.Equal("true", environment["Authentication__AllowMissingAuthority"]);
+    }
+
+    [Fact]
+    public void Api_PublishMode_ScalesFromZeroToOneReplica()
+    {
+        var containerApp = new ContainerApp("api");
+        foreach (var customization in Api.Annotations.OfType<AzureContainerAppCustomizationAnnotation>())
+        {
+            customization.Configure(null!, containerApp);
+        }
+
+        Assert.Equal(0, containerApp.Template.Scale.MinReplicas.Value);
+        Assert.Equal(1, containerApp.Template.Scale.MaxReplicas.Value);
+    }
+
+    [Theory]
+    [InlineData("web")]
+    [InlineData("ollama")]
+    public void LocalOnlyResources_PublishMode_AreNotModelled(string name) =>
+        Assert.DoesNotContain(_model.Resources, r => r.Name == name);
+
+    // Runs the Api's environment callbacks as publishing does; Azure outputs come back as manifest expressions.
+    private async Task<Dictionary<string, string>> PublishEnvironmentAsync()
+    {
+        var context = new EnvironmentCallbackContext(
+            new DistributedApplicationExecutionContext(DistributedApplicationOperation.Publish));
+        foreach (var callback in Api.Annotations.OfType<EnvironmentCallbackAnnotation>())
+        {
+            await callback.Callback(context);
+        }
+
+        return context.EnvironmentVariables.ToDictionary(
+            e => e.Key,
+            e => e.Value switch
+            {
+                string text => text,
+                IManifestExpressionProvider expression => expression.ValueExpression,
+                var other => other.ToString() ?? string.Empty,
+            });
+    }
+
+    private IResourceWithEnvironment Api => (IResourceWithEnvironment)_model.Resources.Single(r => r.Name == "api");
+}
