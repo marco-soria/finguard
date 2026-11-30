@@ -26,11 +26,15 @@ publishes `EvaluationCompleted` with its rebalance proposal; `GET /api/v1/compli
 The detail page of an accepted submission shows its compliance result: overall status, policy version, one row per
 asset class (book value, share, limit, utilization, status), the alerts and the rebalancing proposal (current,
 proposed and signed change per class that moves, with a totals row), followed by the Advisory section: a plain-text
-narrative of the result. Screenshots from the sample data:
+narrative of the result. Screenshots from the sample data (template narrative, model off):
 
 | Light | Dark |
 | --- | --- |
-| ![Breached sample submission, light theme](docs/images/evaluation-light.png) | ![Breached sample submission, dark theme](docs/images/evaluation-dark.png) |
+| ![Detail page of the breached sample in the light theme: status, asset classes, alerts, rebalancing proposal with totals, advisory and footer](docs/images/evaluation-light.png) | ![The same detail page in the dark theme](docs/images/evaluation-dark.png) |
+
+| History |
+| --- |
+| ![Submission history filtered to a cut-off date range, with Accepted, Current and Rejected rows and the Load more button](docs/images/history-light.png) |
 
 How the AI context works ([ADR-0015](docs/adr/0015-model-narrator.md)): the template writes the whole narrative, every
 figure and every status, and is never replaced, so the page never waits for a model. When the local model is switched
