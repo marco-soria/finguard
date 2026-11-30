@@ -4,7 +4,7 @@ import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { catchError, map, Observable, of, startWith, switchMap } from 'rxjs';
 import { TenancyApi } from './core/api/tenancy-api';
 import { AuthService } from './core/auth/auth.service';
@@ -15,7 +15,16 @@ type TenantState = { status: 'idle' | 'loading' | 'error' } | { status: 'loaded'
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, MatButton, MatIcon, MatIconButton, MatToolbar, MatTooltip, SiteFooter],
+  imports: [
+    RouterLink,
+    RouterOutlet,
+    MatButton,
+    MatIcon,
+    MatIconButton,
+    MatToolbar,
+    MatTooltip,
+    SiteFooter,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
