@@ -80,8 +80,6 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
         .WithEnvironment("KeyVault__Uri", keyVault.Resource.VaultUri)
         .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser)
         .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
-        // Temporary until #24 brings Entra External ID (D-357): start without a token authority, reject every token.
-        .WithEnvironment("Authentication__AllowMissingAuthority", "true")
         .WithExternalHttpEndpoints()
 #pragma warning disable ASPIREPROBES001 // Experimental probe API; it maps to the container app's probes.
         .WithHttpProbe(ProbeType.Liveness, "/alive")

@@ -47,13 +47,13 @@ public sealed class AzurePublishModelTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Api_PublishMode_RunsInProductionWithTheTemporaryAuthoritySwitch()
+    public async Task Api_PublishMode_RunsInProductionWithoutTheRemovedAuthoritySwitch()
     {
         var environment = await PublishEnvironmentAsync();
 
         Assert.Equal("Production", environment["ASPNETCORE_ENVIRONMENT"]);
-        // Brief #24 removes this switch and this assertion (D-357).
-        Assert.Equal("true", environment["Authentication__AllowMissingAuthority"]);
+        // D-372: the D-357 switch is gone.
+        Assert.DoesNotContain(environment.Keys, k => k.Contains("AllowMissingAuthority", StringComparison.Ordinal));
     }
 
     [Fact]

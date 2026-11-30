@@ -29,7 +29,7 @@ public static class TenancyModule
         builder.Services.AddScoped<IAuthorizationHandler, TenantMemberHandler>();
         builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, TenantAuthorizationResultHandler>();
         builder.Services.AddAuthorizationBuilder().AddPolicy(AuthorizationPolicies.TenantMember, policy => policy
-            .RequireAuthenticatedUser()
+            .RequireApiScope()
             .AddRequirements(new TenantMemberRequirement()));
 
         builder.Services.AddDbContext<TenancyDbContext>(

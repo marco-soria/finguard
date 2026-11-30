@@ -1,3 +1,4 @@
+using FinGuard.BuildingBlocks.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
@@ -19,7 +20,10 @@ internal sealed class TenantAuthorizationResultHandler : IAuthorizationMiddlewar
     {
         if (authorizeResult.Forbidden
             && context.User.Identity?.IsAuthenticated == true
-            && authorizeResult.AuthorizationFailure?.FailedRequirements.OfType<TenantMemberRequirement>().Any() == true)
+            && authorizeResult.AuthorizationFailure?.FailedRequirements is { } failed
+            && failed.OfType<TenantMemberRequirement>().Any()
+            // A token without the Api scope gets the plain 403, whatever its tenant.
+            && !failed.OfType<ApiScopeRequirement>().Any())
         {
             await TypedResults.Problem(
                     title: "Forbidden",
