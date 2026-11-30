@@ -36,7 +36,7 @@ src/frontend/finguard-web/     Angular app
 tests/                         unit, integration, architecture tests
 docs/adr/                      architecture decision records
 docs/architecture/overview.md  diagrams
-.github/workflows/             CI (CD arrives in Phase 5)
+.github/workflows/             CI, manual Azure CD (ADR-0017)
 ```
 Modules: `Tenancy`, `Portfolio`, `Compliance`, `Advisory` (`Audit` is Phase 5, optional).
 

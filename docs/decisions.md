@@ -3,6 +3,86 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-11-30 (session 37: Phase 5 kickoff, Brief #23 planned and executed)
+
+Branch `feat/azure-walking-skeleton`. The log ended at D-347, so the planning IDs D-348 to D-356 are kept and the
+execution decisions start at D-357.
+
+### Planning decisions (session 37)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-348 | Phase 5 plan: #23 walking skeleton, #24 identity, #25 SPA + domains + CORS + headers, #26 Foundry + telemetry + screenshots, #27 video support, teardown, Phase 6 handover | |
+| D-349 | Deploy with `aspire deploy` from a manual GitHub Actions workflow (`production` environment with approval, OIDC); no deploy on push during Phase 5 | D-274 |
+| D-350 | Azure PostgreSQL flexible server 18, `Standard_B1ms`, 32 GB, Entra authentication only; locally the same resource runs as a container on the existing volume | |
+| D-351 | One shared `NpgsqlDataSource` (Azure Npgsql client) for EF, Dapper and Wolverine; module DbContexts never take a connection string | Enables Entra tokens |
+| D-352 | Migrations at Api startup in every environment under a PostgreSQL advisory lock; `Database:MigrateOnStartup` switch; seed Development-only | Migration job or bundles revisited if needed |
+| D-353 | `/health` and `/alive` in every environment, anonymous, rate-limit exempt, status-only bodies outside Development | |
+| D-354 | Key Vault provisioned and wired as a configuration source but holds no secret (passwordless design) | |
+| D-355 | ACR Basic for images in Phase 5; GHCR reconsidered in Phase 6 | |
+| D-356 | Deploy identity: Entra app registration `finguard-github-deploy` with a GitHub OIDC federated credential for environment `production`, scoped to the resource group (Contributor + Role Based Access Control Administrator) unless preflight shows subscription scope is required | Runbook; see D-365 |
+
+### Decisions and approved deviations
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-357 | Temporary `Authentication:AllowMissingAuthority` (default false). Only the AppHost publish model sets it to true. When true and `Authority` is missing, the Api starts, rejects every bearer token (no signing key, fail closed) and logs one warning naming the setting, without configuration values. It is ignored when an `Authority` is set. Fail-fast without the switch stays the default (D-60, ADR-0008 amendment). **Brief #24 must remove the switch and its AppHost setting, and add a test proving the switch no longer exists** | Owner chose this option at plan approval. The fail-fast test the owner called existing did not exist; it was added |
+| D-358 | Aspire sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` on container apps, so ASP.NET Core's forwarded-headers middleware runs before FinGuard's. With both on, the second pass consumed the client-written `X-Forwarded-For` entry left of the proxy's, so a spoofed address opened a new anonymous partition (reproduced by a test before the fix). FinGuard's `UseForwardedHeaders()` now steps aside when `ForwardedHeaders_Enabled` is true; both read the same options (`ForwardLimit = 1`) | Security fix found in the Bicep review; ADR-0016 amendment |
+| D-359 | The registry is declared explicitly (`AddAzureContainerRegistry("acr")` + `WithAzureContainerRegistry`) so its name can be set. The environment's implicit registry is a separate module, which `ConfigureInfrastructure` on the environment cannot rename. The Container Apps Aspire dashboard component is off (`WithDashboard(false)`): Application Insights is the telemetry view, and the component uses a preview API | |
+| D-360 | PostgreSQL version 18 is written as a Bicep string literal (`new BicepValue<PostgreSqlFlexibleServerVersion>(new StringLiteralExpression("18"))`): `Azure.Provisioning.PostgreSql` 1.1.1 (newest stable) stops at `Sixteen` | Replace with the enum member when one ships |
+| D-361 | Health in the AppHost: run mode keeps `WithHttpHealthCheck("/health")`; publish mode uses `WithHttpProbe` liveness `/alive` and readiness `/health`, which registers the same check (both together throw a duplicate-key error). `ASPIREPROBES001` (experimental) is suppressed at the call | |
+| D-362 | The CD installs the Aspire CLI as the .NET tool `Aspire.Cli` 17.0.0 (pinned, from NuGet) instead of piping `aspire.dev/install.sh` into bash | Same CLI, checksummed package |
+| D-363 | Deploy settings as environment variables: `Azure__SubscriptionId`, `Azure__TenantId`, `Azure__Location`, `Azure__ResourceGroup`, `Azure__AllowResourceGroupCreation=false`, `Azure__CredentialSource=AzureCli`. `Azure__TenantId` follows Aspire's configuration convention, but the docs name only `Azure:TenantId`. The smoke step reads the FQDN with `az resource show` (core CLI, no extension) | aspire.dev "Deploy to Azure", "CI/CD" |
+| D-364 | New test project `FinGuard.AppHost.Tests` (`Aspire.Hosting.Testing` 17.0.0) builds the AppHost in publish mode without starting anything. It checks: the references (Azure PostgreSQL database, Application Insights); Key Vault (`KeyVault__Uri`, `KeyVaultSecretsUser` only); `Production` and the temporary switch; min 0 / max 1 replicas; `web` and `ollama` not modelled | |
+| D-365 | **R-57 confirmed** under the owner's rule: the generated `main.bicep` has `targetScope = 'subscription'` and declares the resource group. Before the first deploy, the runbook (step 7) adds the custom role `FinGuard Subscription Deployments` (`Microsoft.Resources/deployments/*`, `subscriptions/read`, `subscriptions/resourceGroups/read`) at subscription scope, assigned to `finguard-github-deploy`. `aspire deploy` may not need it: its code provisions each module through an ARM client into the resource group (`DefaultResourceGroupResource`), not through `main.bicep`. The runbook says how to test removing it after the first deploy | Owner action before the first deploy |
+| D-366 | Startup migrations take a session-level `pg_advisory_lock(0x46474D4947524154)` on a dedicated connection from the shared data source and unlock in `finally` (not cancellable). Closing the session also frees the lock | D-352 |
+| D-367 | `Aspire.Hosting.EntityFrameworkCore` (migration bundles) has no stable 17.x (17.0.0-preview.1 newest), and `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` still has none (R-45 unchanged). `Aspire.Azure.Npgsql` 17.0.0 is stable with 10.0.15 abstractions on net10.0 and replaces `Aspire.Npgsql`. `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 still needs `Microsoft.Extensions.AI` 11.0.0 (R-51 unchanged) | Preflight |
+
+### Generated resources (`aspire publish`, reviewed, not committed)
+- `acr` `crfinguardprodeus2` (Basic)
+- `cae` `cae-finguard-prod-eus2` (Consumption, logs to the workspace, no dashboard), with identity `cae_mi-<unique>`
+- `logs` `log-finguard-prod-eus2` (`PerGB2018`)
+- `appi` `appi-finguard-prod-eus2` (workspace-based)
+- `kv` `kv-finguard-prod-eus2` (standard, RBAC)
+- `postgres` `psql-finguard-prod-eus2`:
+  - PostgreSQL 18, `Standard_B1ms` Burstable, 32 GB, HA disabled
+  - `passwordAuth: Disabled`, Entra authentication on
+  - availability zone 1, 7-day backups, no geo-redundancy
+  - database `finguard`, firewall rule `AllowAllAzureIps` (0.0.0.0)
+- `api_identity` `api_identity-<unique>`
+- container app `api`:
+  - external ingress, min 0 / max 1 replicas
+  - probes `/alive` (liveness) and `/health` (readiness)
+  - environment: `ConnectionStrings__finguard` (host and database only), `APPLICATIONINSIGHTS_CONNECTION_STRING`,
+    `KeyVault__Uri`, `ASPNETCORE_ENVIRONMENT=Production`, `Authentication__AllowMissingAuthority=true`,
+    `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, `AZURE_CLIENT_ID`, `AZURE_TOKEN_CREDENTIALS=ManagedIdentityCredential`
+- Role assignments:
+  - `AcrPull` for `cae_mi` on the registry
+  - `Key Vault Secrets User` for `api_identity` on the vault
+  - `api_identity` as Entra administrator of the PostgreSQL server (`flexibleServers/administrators`, not an RBAC role)
+
+### Results
+- Backend `dotnet test -c Release`: 694 / 694 (baseline 675; +19: shared data source 1, architecture 1, startup
+  migrations 2, Production surface 8, forwarded headers 1, AppHost publish model 6). Build 0 warnings,
+  `dotnet format --verify-no-changes` clean.
+- Vitest 172 / 172, `pnpm lint`, `pnpm build` clean (no frontend change).
+- `-StartAspire` mounted the existing volume `finguard.apphost-65b6306b58-postgres-data` with the stored
+  `postgres-password`, and existing submissions were listed. E2E 15 / 15 twice.
+- `actionlint` 1.7.12 (Docker image) clean on `ci.yml` and `cd.yml`.
+
+### Risks and flags
+- **R-57** confirmed (D-365); the owner adds the subscription-scope custom role before the first deploy.
+- **R-58** unchanged (cold start plus migration check).
+- **R-59** `/health` is public, unthrottled and checks the database on every call (D-353). Each anonymous call opens a
+  connection, so a flood could load the B1ms server. Flagged by the automated security review; kept as decided.
+  Mitigation candidate for the #25 hardening: output-cache `/health` for a few seconds, or expose only `/alive`
+  publicly.
+- **R-60** `OrderPlaced_ConsumerFailsTransientlyTwice_IsRetriedAndWritesOnce` failed once and passed on every rerun.
+  An event attempt was recorded before the command's `ExecutionFinished`: a tracking-order issue, not a behaviour
+  bug. Watch it in CI.
+- Key Vault soft delete keeps the vault name after a teardown; the runbook says to purge it before redeploying.
+
+### Next step
+Owner: runbook step 7, merge, run CD, then the Azure smoke section. Then Brief #24 (Entra External ID; removes D-357).
+
 ## Delta 2026-11-30 (session 36: Brief #22 executed)
 
 Branch `chore/brand-and-docs-polish`, the brief's four commits. The log ended at D-332, so the planning IDs D-333 to

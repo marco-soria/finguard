@@ -41,6 +41,15 @@ Commands, for tests, E2E and migrations.
 The AppHost registers the Api with `AddDotnetProject` (Aspire 17), so Aspire builds it and runs it as
 `FinGuard.Api.exe`. `aspire run --watch` does not support `AddDotnetProject` projects yet; we do not use it.
 
+### Inspect the Azure deployment (ADR-0017)
+`aspire run` is unchanged: PostgreSQL still runs as a container on the same data volume. To see what a deploy would
+create, generate the Bicep into a folder outside the repo. This needs no Azure sign-in, and the output is never
+committed:
+```powershell
+aspire publish --apphost src/backend/FinGuard.AppHost -o $env:TEMPinguard-publish
+```
+Agents may run `aspire publish`; only the owner deploys, through the CD workflow.
+
 ### Local model (ADR-0015)
 The model is off by default (D-293). Opt in and the AppHost also starts an `ollama` container with the model
 `narrator` (`llama3.2:3b`). The first start downloads the `ollama/ollama` image (about 1.5 to 3 GB) and the model (about
@@ -65,6 +74,7 @@ move is met (`AGENTS.md`, Stack) and reports it; nobody upgrades them without ap
 | Package | Pinned | Reason | Move when |
 | --- | --- | --- | --- |
 | `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` | 13.6.5 | No stable 17.x (R-45) | A stable 17.x is on NuGet |
+| `Aspire.Hosting.EntityFrameworkCore` | not used | Migration bundles are preview only; the Api migrates at startup instead (D-352) | A stable 17.x exists and the four-context setup fits |
 | `CommunityToolkit.Aspire.OllamaSharp` | 13.6.1 | 17.0.0 needs `Microsoft.Extensions.AI` 11.x, which pulls .NET 11 abstractions into net10.0 (R-51, D-290) | A version needs only 10.x abstractions, or the solution moves to .NET 11 |
 
 ## Regenerate the favicon set

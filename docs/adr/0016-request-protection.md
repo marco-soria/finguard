@@ -44,6 +44,10 @@ the proxy, so a per-IP limit is only meaningful if the API reads the client IP t
    with `ForwardLimit = 1`: only the entry the proxy appended counts. `KnownIPNetworks` and `KnownProxies` are cleared,
    so any peer is trusted to set these headers.
 
+   Amendment 2026-11-30 (D-358): when `ASPNETCORE_FORWARDEDHEADERS_ENABLED` is true (Aspire sets it on Container
+   Apps), ASP.NET Core already runs the same middleware with these options, so FinGuard's call steps aside. Running both
+   would consume a client-written entry.
+
 ## Trust assumption
 Clearing the known networks and proxies is safe **only because the API is reachable solely through the platform
 proxy** (Container Apps ingress in Phase 5, Traefik in Phase 6), whose addresses are not fixed. Microsoft warns that

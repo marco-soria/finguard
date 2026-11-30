@@ -1,0 +1,137 @@
+# Azure setup runbook (owner, about 30 minutes)
+
+One-time setup before the first deploy (ADR-0017). Done in the Azure portal and on GitHub. Nothing here costs money
+by itself. Agents never run these steps, never sign in to Azure and never run `aspire deploy`.
+
+Write down the three ids from step 4: you need them in step 8.
+
+## 1. Check free services
+Azure portal: search "Free services". Confirm that "Azure Database for PostgreSQL flexible server" (B1MS, 750 hours)
+is listed with hours left. If it is not, stop: the database would cost money every hour it runs.
+
+## 2. Budget
+Portal: Cost Management, then Budgets, then Add.
+- Scope: your subscription.
+- Name: `budget-finguard-monthly`.
+- Reset: monthly. Amount: 10 USD.
+- Alerts: 50 % actual (5 USD) and 100 % actual (10 USD), sent to your email.
+
+## 3. Resource group
+Portal: Resource groups, then Create.
+- Name: `rg-finguard-prod-eus2`.
+- Region: **East US 2**.
+- Tags: `workload=finguard`, `env=prod`, `owner=marco-soria`, `managedBy=aspire`.
+
+The deploy never creates a resource group (`Azure__AllowResourceGroupCreation=false` in `cd.yml`).
+
+## 4. Deploy identity (app registration)
+Portal: Microsoft Entra ID (your normal directory, not an external tenant), then App registrations, then New
+registration.
+- Name: `finguard-github-deploy`.
+- Single tenant. No redirect URI.
+
+Copy these three ids:
+- From the app's Overview: **Application (client) ID** and **Directory (tenant) ID**.
+- From Subscriptions: your **Subscription ID**.
+
+## 5. Federated credential
+In `finguard-github-deploy`: Certificates & secrets, then Federated credentials, then Add.
+- Scenario: "GitHub Actions deploying Azure resources".
+- Organization `marco-soria`, repository `finguard`.
+- Entity type **Environment**, environment name `production`.
+- Credential name: `github-production`.
+- Audience: keep `api://AzureADTokenExchange`.
+
+No client secret is ever created.
+
+## 6. Role assignments on the resource group
+`rg-finguard-prod-eus2`: Access control (IAM), then Add role assignment. Add two assignments:
+- **Contributor**. Member: `finguard-github-deploy`.
+- **Role Based Access Control Administrator**. Member: `finguard-github-deploy`. On the conditions page, choose the
+  option that allows assigning roles to service principals and managed identities only. Aspire assigns roles to two
+  managed identities: `AcrPull` on the registry and `Key Vault Secrets User` on the vault.
+
+## 7. Subscription-scope deployment role (R-57, before the first deploy)
+The Bicep that Aspire generates (`main.bicep`) targets the subscription and declares the resource group. A deployment
+at that scope needs `Microsoft.Resources/deployments/write` on the subscription, which the resource-group roles above
+do not grant.
+
+`aspire deploy` provisions each module straight into the existing group. Its code points that way, but no Azure run
+has confirmed it yet. Until a run confirms it, give the deploy identity this one narrow role at subscription scope.
+
+1. Subscription: Access control (IAM), then Add, then **Add custom role**.
+2. Basics: name `FinGuard Subscription Deployments`. Baseline permissions: start from scratch.
+3. JSON tab: replace the `permissions` and `assignableScopes` with the following. Replace `<subscription-id>` with your id.
+   ```json
+   "assignableScopes": [ "/subscriptions/<subscription-id>" ],
+   "permissions": [
+     {
+       "actions": [
+         "Microsoft.Resources/deployments/*",
+         "Microsoft.Resources/subscriptions/read",
+         "Microsoft.Resources/subscriptions/resourceGroups/read"
+       ],
+       "notActions": [],
+       "dataActions": [],
+       "notDataActions": []
+     }
+   ]
+   ```
+4. Review and create.
+5. Subscription: Access control (IAM), then Add role assignment. Role: `FinGuard Subscription Deployments`. Member:
+   `finguard-github-deploy`. Scope: the subscription.
+
+This role creates and reads deployment records only. It grants no right to create, change or delete resources
+outside `rg-finguard-prod-eus2`: those actions still need Contributor, which exists only on the resource group.
+
+After the first successful deploy you may test without it. Remove the assignment and run CD again. If the run still
+succeeds, `aspire deploy` does not need the role: delete the assignment and the custom role, and record it in
+`docs/decisions.md`.
+
+## 8. Resource providers
+Subscription: Settings, then Resource providers. Make sure these are **Registered**, and register any that is not:
+`Microsoft.App`, `Microsoft.ContainerRegistry`, `Microsoft.DBforPostgreSQL`, `Microsoft.OperationalInsights`,
+`Microsoft.Insights`, `Microsoft.KeyVault`, `Microsoft.ManagedIdentity`.
+
+## 9. GitHub environment
+Repo: Settings, then Environments, then New environment `production`.
+- Required reviewers: you.
+- Deployment branches: `main` only.
+- Environment **variables** (not secrets: these are identifiers, not credentials):
+
+  | Variable | Value |
+  | --- | --- |
+  | `AZURE_CLIENT_ID` | Application (client) ID from step 4 |
+  | `AZURE_TENANT_ID` | Directory (tenant) ID from step 4 |
+  | `AZURE_SUBSCRIPTION_ID` | Subscription ID from step 4 |
+  | `AZURE_LOCATION` | `eastus2` |
+  | `AZURE_RESOURCE_GROUP` | `rg-finguard-prod-eus2` |
+
+## 10. Deploy
+After the deploy workflow is on `main`:
+1. GitHub: Actions, then CD, then Run workflow (branch `main`).
+2. Approve the `production` deployment.
+
+The first run takes several minutes, because creating the PostgreSQL server is slow. The run ends with the Api URL
+in the job summary and `/health` = 200. Then go through the Azure section of `docs/testing/manual-smoke.md`.
+
+### If the deploy fails
+- `AuthorizationFailed` on `Microsoft.Authorization/roleAssignments/write`: check step 6, in particular the RBAC
+  Administrator condition.
+- `AuthorizationFailed` on `Microsoft.Resources/deployments/write` at subscription scope: check step 7.
+- A name that is already taken (`kv-finguard-prod-eus2` or `crfinguardprodeus2`): these names are global. Append `-01`
+  to the Key Vault name (registry: `01`, no dash) in `src/backend/FinGuard.AppHost/AppHost.cs` through a PR. After
+  deleting the resource group, Key Vault keeps the name for its soft-delete period. Purge the deleted vault (Key
+  Vaults, then Manage deleted vaults) before deploying again.
+
+## Cost notes
+| Resource | Expected cost |
+| --- | --- |
+| PostgreSQL B1MS, 32 GB | Free for 12 months (750 hours and 32 GB per month), then billed hourly |
+| Container Apps (consumption, min 0 replicas) | Within the monthly free grant at demo traffic |
+| Container registry Basic | About 5 USD per month (billed daily, no free tier) |
+| Log Analytics and Application Insights | Free up to 5 GB of ingestion per month |
+| Key Vault | Cents: operations only, it stores nothing |
+
+The 10 USD budget alert covers the registry with room to spare. Delete the resource group when the videos are done
+(D-280).

@@ -16,7 +16,7 @@ an AI narrative. It is a portfolio project built local-first, at near-zero cost 
 | 3 Compliance | ✓ Done | Domain model and versioned global limit policy ([ADR-0012](docs/adr/0012-compliance-domain-model.md)), evaluation of every accepted submission with `EvaluationCompleted`, result API, result on the submission detail page, light and dark theme (one toolbar button; follows the operating system until you choose) |
 | 4 Advisory | ✓ Done | Deterministic rebalance proposal ([ADR-0013](docs/adr/0013-rebalance-engine.md)) stored with every evaluation, in `EvaluationCompleted`, the API and the detail page. Template narrative for every evaluation, validated against its facts ([ADR-0014](docs/adr/0014-advisory-narrative.md)). Optional AI context paragraph from a local model, with no figures or statuses, shown only when it passes validation ([ADR-0015](docs/adr/0015-model-narrator.md)) |
 | Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21); FG brand mark and favicon set (Brief #22) |
-| 5 Azure | Planned | Container Apps, Static Web Apps, Entra External ID, Key Vault, observability |
+| 5 Azure | In progress | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23). Next: Entra External ID, the SPA on Static Web Apps, Azure AI Foundry |
 
 Event flow today: an accepted upload publishes `SubmissionAccepted` (class totals) through the outbox in the same
 transaction, and Compliance stores its own portfolio snapshot from it ([ADR-0011](docs/adr/0011-portfolio-compliance-integration-contract.md)).
@@ -155,6 +155,24 @@ automatically. `/health` and `/alive` are never limited.
 The values live in the `RateLimiting` configuration section. Counters are kept in memory per replica, so with N
 replicas the effective limit is N times the configured one.
 
+## Azure
+
+`aspire deploy`, run by the manual CD workflow, deploys the Api from the AppHost
+([ADR-0017](docs/adr/0017-azure-deployment.md)). It creates these resources in `rg-finguard-prod-eus2` (East US 2):
+- a Container Apps environment and the `api` container app (scales to zero, at most one replica)
+- Azure Database for PostgreSQL flexible server 18 (B1ms, Microsoft Entra authentication only, no password anywhere)
+- a Basic container registry
+- Log Analytics with Application Insights
+- a Key Vault
+
+The Api applies its migrations at startup under a database lock and answers `/health` and `/alive` anonymously.
+Until Entra External ID arrives (Brief #24), every business endpoint in Azure answers `401`: no token is accepted
+yet. The SPA moves to Static Web Apps in Brief #25.
+
+Cost: PostgreSQL is in the 12-month free services, Container Apps stays within its free grant at demo traffic, and
+the registry is about 5 USD per month. A 10 USD monthly budget alert is part of the
+[setup runbook](docs/runbooks/azure-setup.md).
+
 ## Changing a limit
 
 Limits change as code, not through an admin screen (D-300). Policy versions in `compliance.limit_policies` are global
@@ -212,6 +230,7 @@ scripts/              dev-session.ps1 (session snapshot, Aspire start and stop),
 - [Architecture overview](docs/architecture/overview.md)
 - [Decisions log](docs/decisions.md)
 - [CI/CD](docs/ci-cd.md)
+- [Azure setup runbook](docs/runbooks/azure-setup.md): owner steps before the first deploy
 - [Git workflow](docs/git-workflow.md)
 - [Development environment](docs/dev-environment.md): prerequisites, shells, the local model, pinned packages,
   closing a session, resetting the dev database

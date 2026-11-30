@@ -42,7 +42,9 @@ flowchart LR
 
 ## 2. Containers: Azure target (Phase 5)
 
-Same code, different configuration. Deployed on demand and torn down after demos.
+Same code, different configuration. Deployed on demand from the AppHost (`aspire deploy`, ADR-0017) and torn down
+after demos. Brief #23 deploys the Api, PostgreSQL, the registry, Key Vault and Application Insights; Entra, Static Web
+Apps and AI Foundry follow in #24 to #26.
 
 ```mermaid
 flowchart LR
@@ -67,7 +69,7 @@ flowchart LR
   user -->|sign-in| entra
   web -->|REST + JWT, CORS| api
   api -->|validate token| entra
-  api --> pg
+  api -->|Entra token, managed identity| pg
   api -->|managed identity| kv
   api -->|class names only| ai
   api -.->|OpenTelemetry| appi

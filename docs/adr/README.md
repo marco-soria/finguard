@@ -21,3 +21,4 @@ ADR to change its meaning: add a new one that supersedes it.
 | [0014](0014-advisory-narrative.md) | Advisory facts, template narrator and narrative validation | Accepted |
 | [0015](0015-model-narrator.md) | Model narrator: an AI context paragraph beside the template | Accepted |
 | [0016](0016-request-protection.md) | Request protection: rate limiting and forwarded headers | Accepted |
+| [0017](0017-azure-deployment.md) | Azure deployment: Aspire to Container Apps, passwordless PostgreSQL, startup migrations, OIDC CD | Accepted |
