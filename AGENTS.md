@@ -21,8 +21,8 @@ This is a portfolio project: cost must stay near zero until Phase 5 (see ADR-000
 - Brief preflight: check NuGet (`dotnet package search <id> --exact-match`) for a stable 17.x of
   `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` and a `CommunityToolkit.Aspire.OllamaSharp` that needs no .NET 11
   abstractions; report the result in the plan, never upgrade without approval (`docs/dev-environment.md`, Pinned packages).
-- Azure (Phase 5 only): Container Apps, PostgreSQL Flexible Server, Key Vault, Application Insights,
-  Azure AI Foundry, Microsoft Entra External ID.
+- Azure (Phase 5 only): Container Apps, Static Web Apps (SPA, D-144), PostgreSQL Flexible Server, Key Vault,
+  Application Insights, Azure AI Foundry, Microsoft Entra External ID.
 
 ## Repository layout
 ```

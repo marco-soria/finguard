@@ -21,7 +21,7 @@ flowchart LR
       advisory["Advisory"]
     end
     pg[("PostgreSQL container<br/>schemas per module + wolverine")]
-    llm["Local or free LLM endpoint<br/>(or TemplateNarrator)"]
+    llm["Ollama container, optional<br/>(off by default; the template always writes)"]
     dash["Aspire dashboard<br/>(OTLP traces, logs, metrics)"]
   end
 
@@ -36,7 +36,7 @@ flowchart LR
   portfolio --> pg
   compliance --> pg
   advisory --> pg
-  advisory -->|numbers only| llm
+  advisory -->|class names only| llm
   api -.->|OpenTelemetry| dash
 ```
 
@@ -50,8 +50,8 @@ flowchart LR
   entra["Microsoft Entra External ID"]
 
   subgraph azure["Azure"]
+    web["Static Web Apps (Free)<br/>(Angular build)"]
     subgraph aca["Container Apps environment"]
-      web["web container<br/>(Angular build)"]
       api["api container<br/>(FinGuard.Api)"]
     end
     registry["Container registry"]
@@ -65,11 +65,11 @@ flowchart LR
 
   user -->|HTTPS| web
   user -->|sign-in| entra
-  web -->|REST + JWT| api
+  web -->|REST + JWT, CORS| api
   api -->|validate token| entra
   api --> pg
   api -->|managed identity| kv
-  api -->|numbers only| ai
+  api -->|class names only| ai
   api -.->|OpenTelemetry| appi
   gh -->|push image| registry
   registry --> aca

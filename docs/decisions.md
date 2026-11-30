@@ -3,6 +3,47 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-11-30 (session 36: Brief #22 executed)
+
+Branch `chore/brand-and-docs-polish`, the brief's four commits. The log ended at D-332, so the planning IDs D-333 to
+D-340 are kept; D-335 is amended by D-341.
+
+### Planning decisions (session 35)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-333 | Brand: the marcosoria.dev accent (Tailwind 4 indigo-700 light, indigo-400 dark) as `--fg-brand`; UI mark is a text "FG" monogram (system mono, 1rem, bold, tracking-wider) with hover colour and a keyboard focus ring; favicon copies the site's icon: zinc-950 rounded tile with indigo-400 bold "FG" paths | Owner description of the personal site's "MS" monogram |
+| D-334 | Favicon set: SVG master, ICO (16/32/48), 180 px apple-touch-icon, `theme-color` light/dark; rasterised with Playwright and a dependency-free ICO writer | No new packages |
+| D-335 | Toolbar monogram is a home link (`aria-label="FinGuard home"`) before the `FinGuard` heading; the product name stays text | Amended by D-341 |
+| D-336 | README screenshots refreshed now (template only) and retaken from the deployed app at the end of Phase 5 | |
+| D-337 | Docs consistency rule: behaviour docs are kept current; ADRs and `decisions.md` are history and only get a "Superseded in part by" line | |
+| D-338 | No webhooks: there is no external system calling FinGuard, and outbound notifications are out of scope (same category as email and SMS). Possible extension after Phase 6: per-tenant outbound webhook on `EvaluationCompleted`, HMAC-signed, delivered through Wolverine with retries | Planning chat |
+| D-339 | GitHub About and topics are set by the owner by hand (agents never change GitHub settings) | Planning chat |
+| D-340 | Plan: #22 brand and docs polish; Phase 5 starts at #23 | Replaces D-305's "Phase 5 starts at #22" |
+
+### Decisions and approved deviations
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-341 | No monogram on the sign-in page: the owner removed it during execution. The mark shows only in the toolbar (and as the favicon); the brief was corrected to match | Amends D-335 |
+| D-342 | Favicon glyphs: hand-built geometric paths on the 32 grid (owner-approved). F is rectangles; G is squared with small rounded corners, because a round G blurred its counter and opening at 16 px. Strokes 3 units, F-G gap 2 units on even edges, G opening 5 units (2 clear pixels at 16 px), letters 16 units tall and centred | Owner constraints: stroke >= 2, visible G opening, ~1.5 px gap |
+| D-343 | `scripts/render-favicons.mjs` (owner: keep in the repo): plain `node scripts/render-favicons.mjs` from the repo root; resolves `@playwright/test` from the frontend with `createRequire` and fails with a clear message if it cannot. ICO embeds PNG images. The apple-touch-icon fills the whole square with zinc-950 (iOS rounds it). Documented in `docs/dev-environment.md` | D-334 |
+| D-344 | Contrast measured in the running app (computed colours, WCAG formula): light `--fg-brand` `#432dd7` on toolbar and page `#faf9fd` 7.72:1, hover `#372aac` 9.59:1; dark `#7c86ff` on `#121316` 5.94:1, hover `#a3b3ff` 9.24:1. No shade change. `theme-color` uses those surfaces (`--mat-sys-surface`) | D-333 |
+| D-345 | `history-light.png` seeds the three sample files over 27 consecutive cut-off dates through the API (sample data only, D-211; unique dates, so no duplicates) and filters to that window; `history.e2e.ts` keeps its own synthetic seeding | |
+| D-346 | Keyboard E2E: focus the theme button, then Shift+Tab to the monogram. Tab from `body` after sign-in started from the removed login button's position and missed it | |
+| D-347 | Docs sweep: README counts, diagram labels and screenshot table; `manual-smoke.md` step 1; `overview.md` model input "class names only" (was "numbers only", ADR-0015) and the Phase 5 SPA on Static Web Apps (D-144); AGENTS.md Azure list gains Static Web Apps; ADR-0014 gets "Superseded in part by D-302" (routes). `.claude/rules` and `.cursor/rules` pairs are in sync and current | D-337 |
+
+### Results
+- Backend `dotnet test -c Release`: 675 / 675 (no backend change), build 0 warnings.
+- Vitest 172 / 172 (baseline 171; +1 toolbar monogram). `pnpm lint`, `pnpm build`, `prettier --check src e2e` clean.
+- E2E 15 / 15 twice against `-StartAspire`, model off (baseline 13; +2 in `brand.e2e.ts`).
+- Pinned packages: `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` newest stable 13.6.5 (no 17.x);
+  `CommunityToolkit.Aspire.OllamaSharp` newest 17.0.0 (R-51 unchanged). Both stay pinned.
+
+### Risks and flags
+- **R-56** `docs/dev-environment.md` switches the narrator model with `dotnet user-secrets set
+  "Parameters:narrator-model"`, while Aspire 17 keeps AppHost parameters in its own secret store. The AppHost reads the
+  value from `builder.Configuration`, so user secrets may still apply; not verified in this session, text left as is.
+- The browser tab icon was checked through the served files and `<link>` tags (E2E); headless Chromium shows no tab.
+
 ## Delta 2026-11-27 (session 34: Brief #21 executed)
 
 Branch `feat/rate-limiting-and-theme-toggle`, the brief's five commits. Planning IDs D-313 to D-321 and R-54 kept (the
