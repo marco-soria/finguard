@@ -12,6 +12,7 @@ public sealed class ResultHttpExtensionsTests
     [InlineData(ErrorType.NotFound, StatusCodes.Status404NotFound)]
     [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
     [InlineData(ErrorType.BusinessRule, StatusCodes.Status422UnprocessableEntity)]
+    [InlineData(ErrorType.Unavailable, StatusCodes.Status503ServiceUnavailable)]
     public void ToHttpResult_Failure_ReturnsProblemWithStatusDetailAndCode(ErrorType type, int expectedStatus)
     {
         var result = Result.Failure(new Error("Test.Code", "Test description.", type));

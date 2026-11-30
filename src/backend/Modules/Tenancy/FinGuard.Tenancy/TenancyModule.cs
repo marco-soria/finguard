@@ -3,6 +3,7 @@ using FinGuard.BuildingBlocks.Persistence;
 using FinGuard.BuildingBlocks.Tenancy;
 using FinGuard.Tenancy.Authorization;
 using FinGuard.Tenancy.Features.GetCurrentTenant;
+using FinGuard.Tenancy.Features.Onboarding;
 using FinGuard.Tenancy.Persistence;
 using FinGuard.Tenancy.Resolution;
 using Microsoft.AspNetCore.Authorization;
@@ -32,6 +33,12 @@ public static class TenancyModule
             .RequireApiScope()
             .AddRequirements(new TenantMemberRequirement()));
 
+        builder.Services.AddOptions<TenancyOptions>()
+            .BindConfiguration(TenancyOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddScoped<OnboardOrganizationHandler>();
+
         builder.Services.AddDbContext<TenancyDbContext>(
             (sp, o) => o.UseModuleNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), TenancyDbContext.Schema), optionsLifetime: ServiceLifetime.Singleton);
         // EF retries off: Wolverine's Eager transactions refuse EF retry strategies; a Wolverine error policy retries (ADR-0009).
@@ -51,12 +58,14 @@ public static class TenancyModule
 
     public static IEndpointRouteBuilder MapTenancyEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        // The one module group without TenantMember: its endpoints serve identities that have no tenant yet (D-373, D-374).
         endpoints.MapGroup($"{ApiRoutes.V1}/tenancy")
-            .RequireAuthorization(AuthorizationPolicies.TenantMember)
+            .RequireAuthorization(AuthorizationPolicies.ApiUser)
             .WithTags("Tenancy")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .MapGetCurrentTenant();
+            .MapGetCurrentTenant()
+            .MapOnboardOrganization();
         return endpoints;
     }
 }

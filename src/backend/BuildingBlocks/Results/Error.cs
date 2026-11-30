@@ -13,4 +13,6 @@ public sealed record Error(string Code, string Description, ErrorType Type)
     public static Error Conflict(string code, string description) => new(code, description, ErrorType.Conflict);
 
     public static Error BusinessRule(string code, string description) => new(code, description, ErrorType.BusinessRule);
+
+    public static Error Unavailable(string code, string description) => new(code, description, ErrorType.Unavailable);
 }

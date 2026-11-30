@@ -6,12 +6,14 @@ using Microsoft.AspNetCore.Http;
 namespace FinGuard.Tenancy.Authorization;
 
 /// <summary>
-/// Answers 403 with code <c>Tenancy.User.NotProvisioned</c> when an authenticated caller has no tenant. Every other
+/// Answers 403 with code <c>Tenancy.NotProvisioned</c> when an authenticated caller has no tenant. Every other
 /// outcome keeps the default behaviour.
 /// </summary>
 internal sealed class TenantAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
-    public const string NotProvisionedCode = "Tenancy.User.NotProvisioned";
+    public const string NotProvisionedCode = "Tenancy.NotProvisioned";
+
+    public const string NotProvisionedDetail = "The signed-in user is not provisioned to a tenant.";
 
     private readonly AuthorizationMiddlewareResultHandler _default = new();
 
@@ -27,7 +29,7 @@ internal sealed class TenantAuthorizationResultHandler : IAuthorizationMiddlewar
         {
             await TypedResults.Problem(
                     title: "Forbidden",
-                    detail: "The signed-in user is not provisioned to a tenant.",
+                    detail: NotProvisionedDetail,
                     statusCode: StatusCodes.Status403Forbidden,
                     extensions: new Dictionary<string, object?> { ["code"] = NotProvisionedCode })
                 .ExecuteAsync(context);
