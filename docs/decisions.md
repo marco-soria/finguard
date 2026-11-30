@@ -3,6 +3,76 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-11-30 (session 39: Brief #24 planned and executed, Entra External ID and onboarding)
+
+Branch `feat/entra-sign-in-and-onboarding`. The owner completed runbook B before execution:
+- the external tenant in `rg-finguard-shared-cus`;
+- the `FinGuard API` and `FinGuard Web` registrations;
+- the user flow `SignUpSignIn`;
+- the GitHub variables.
+
+### Planning decisions (session 39)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-369 | Entra External ID user flow `SignUpSignIn`: email one-time passcode, self-service sign-up, no collected attributes | Privacy by default |
+| D-370 | Api validates Entra v2 access tokens with JwtBearer (Authority on `ciamlogin.com`, audience = API client id, issuer from metadata) and requires scope `access_as_user` | No Microsoft.Identity.Web |
+| D-371 | Entra identifiers are configuration, not secrets: GitHub environment variables, then AppHost parameters, then Api environment; nothing in Key Vault | D-354 unchanged |
+| D-372 | `Authentication:AllowMissingAuthority` removed; fail-fast outside Development restored | Closes D-357 |
+| D-373 | Self-service onboarding: `POST /api/v1/tenancy/onboarding` creates tenant + user for an unprovisioned identity; organization name validated, never logged or sent to a model; 409 on repeat; `Tenancy:MaxTenants` cap (200) | |
+| D-374 | Unprovisioned identities get 403 `Tenancy.NotProvisioned` on module endpoints and 404 on the current-tenant endpoint; the SPA routes to onboarding | |
+| D-375 | `tenancy.users` stores only issuer, subject and timestamps (no email, no name) | |
+| D-376 | SPA: `EntraAuthProvider` on `@azure/msal-browser` behind `AuthProvider`; runtime `runtime-config.json` selects `dev` or `entra`; local override file gitignored | |
+| D-377 | Web app fixed to port 4200 in run mode for a stable Entra redirect URI | |
+| D-378 | The Entra external tenant lives in its own resource group `rg-finguard-shared-cus`, never in `rg-finguard-prod-cus`, so the Phase 5 teardown does not delete it (D-275) | |
+
+### Decisions and approved deviations (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-379 | `JwtBearer` binds `Authority` from `Authentication:Schemes:Bearer` but not `Audience` (only `ValidAudiences`). So `AuthenticationSetup` sets `options.Audience` from `Authentication:Schemes:Bearer:Audience` and throws at startup when it is missing | Found by the Entra-shaped tests (IDX10214). The #23 audience setting was never applied; no token was accepted then anyway |
+| D-380 | With an `Authority` configured, Entra validation applies in every environment, Development included, and `/dev/token` is not mapped. Without one, Development uses the development issuer | Owner default 3 at plan approval; enables local Entra testing |
+| D-381 | Onboarding runs without Wolverine. The endpoint calls the internal `OnboardOrganizationHandler`: one `SaveChangesAsync`, no events, `Result<T>` through the usual ProblemDetails mapping. An architecture allow-list with exactly one entry fails on any other direct handler call, and the test asserts it sees the allowed call. An onboarding event later moves the slice back onto Wolverine with an explicit tenant id | Owner decision during execution (conflict with `backend-vsa`); rule pair updated |
+| D-382 | `ErrorType.Unavailable` maps to 503 "Service unavailable" (`Tenancy.CapacityReached`) | BuildingBlocks |
+| D-383 | Organization name: NFC, trimmed, 2–100 characters, Unicode letters (`\p{L}`) and combining marks (`\p{M}`), digits, spaces and `.,&'()-`. The first character is a letter or digit, which rules out formula triggers and leading punctuation | Owner: Spanish and other accented names must pass |
+| D-384 | The current-tenant route stays `GET /api/v1/tenancy/me` (the brief said `/current`); its unprovisioned answer is 404 `Tenancy.NotProvisioned`. The code `Tenancy.User.NotProvisioned` is renamed `Tenancy.NotProvisioned`. The tenancy group and the fallback policy use the new `ApiUser` policy (authenticated + scope) | Owner defaults 1 and 2 |
+| D-385 | Development visitor `carol`: never seeded; every `/dev/token` call for her issues a new random subject. `Tenancy:MaxTenants` is 100000 in `appsettings.Development.json`, so repeated E2E runs never reach the cap; production keeps 200 | Owner default 4 + adjustment |
+| D-386 | AppHost parameters `entra-tenant-id`, `entra-tenant-subdomain` and `entra-api-client-id` come from `Entra:*` through `AddParameterFromConfiguration`. They are required in publish mode, and wired in run mode only when `Entra:TenantId` is set (Aspire secret store). CD passes `Entra__*` from the `ENTRA_*` variables and checks they are set before deploying | |
+| D-387 | `loadRuntimeConfig` treats a non-JSON answer as "file absent": the Angular dev server answers unknown paths with `index.html` and 200. The dev server reads `public/` at start, so `runtime-config.local.json` must exist before `-StartAspire` | |
+| D-388 | Initial bundle warning budget 500 → 520 kB. The branch adds 9.2 kB to the initial bundle (494.7 → 503.9 kB) for the runtime config, startup page and async auth wiring. MSAL (300 kB raw) is a lazy chunk loaded only in Entra mode. Error budget 1 MB unchanged | |
+| D-389 | `@azure/msal-angular` not used: 6.3.3 declares no Angular peer range, and its guard, interceptor and broadcast service would duplicate ours. `@azure/msal-browser` 5.30.0 pinned exactly | |
+
+### Preflight facts (2026-11-30)
+- `@azure/msal-browser` 5.30.0 (published 2026-11-18); `@azure/msal-angular` 6.3.3 with peers `rxjs` and
+  `@azure/msal-browser` only.
+- External tenant metadata: `https://<subdomain>.ciamlogin.com/<tenant-id>/v2.0/.well-known/openid-configuration`.
+  Microsoft's samples show its issuer as `https://<tenant-id>.ciamlogin.com/<tenant-id>/v2.0`. A v2 access token's
+  `aud` is the API client id (GUID), not `api://…`.
+- `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL`: still no stable 17.x (13.6.5 newest).
+  `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 exists; it stays pinned (needs Microsoft.Extensions.AI 11, D-290,
+  D-367, R-51).
+
+### Results
+- Backend `dotnet test -c Release`: 739 / 739 (baseline 694). Build 0 warnings,
+  `dotnet format --verify-no-changes` clean. OpenAPI snapshot updated (onboarding endpoint, descriptions).
+- Vitest 214 / 214 (baseline 172), `pnpm lint` and `pnpm build` clean.
+- `-StartAspire`: web on `http://localhost:4200`; E2E 16 / 16 twice (baseline 15, + onboarding with Carol).
+
+### Risks and flags
+- **R-61 Public self-service sign-up.** Open as planned. The automated security review flagged the onboarding cap:
+  count-then-insert, and no per-identity quota beyond one tenant. Kept as decided: one tenant per verified email
+  identity, the per-IP global limit and `MaxTenants`. A dedicated per-IP onboarding policy is a cheap follow-up if
+  abuse shows.
+- **R-62 External tenant issuer format.** Open until the owner's first real sign-in (runbook Part B).
+- **R-63** The `aspire deploy` output with the Entra parameters was not observed. Check that the CD log does not print
+  their values: they are identifiers, not secrets, but they are kept out of logs on purpose.
+
+### Next step
+Owner: after the merge, run the CD workflow and Part B of `docs/runbooks/entra-setup.md`. Then Brief #25:
+- the SPA on Static Web Apps;
+- custom domains on Cloudflare;
+- CORS and security headers;
+- the production `runtime-config.json`;
+- the registered SPA redirect URI.
+
 ## Delta 2026-11-30 (session 38: Phase 5 region moved to Central US)
 
 Branch `fix/azure-region-central-us`. The first CD run failed at `provision-postgres` with `SkuNotAvailable`.

@@ -34,7 +34,7 @@ var api = builder.AddDotnetProject("api", "../FinGuard.Api/FinGuard.Api.csproj")
     .WithReference(database)
     .WaitFor(database);
 
-// Entra External ID (ADR-0018, D-371): required to publish; locally only when the AppHost user secrets set Entra:TenantId.
+// Entra External ID (ADR-0018, D-371): required to publish; locally only when the AppHost secret store sets Entra:TenantId.
 if (builder.ExecutionContext.IsPublishMode || !string.IsNullOrWhiteSpace(builder.Configuration[EntraSettings.TenantIdKey]))
 {
     AddEntraAuthentication(builder, api);
@@ -54,7 +54,7 @@ else
 builder.Build().Run();
 
 // The Api validates Entra access tokens: authority on ciamlogin.com, audience = the API app's client id (D-370). The
-// values are identifiers, not secrets: GitHub environment variables in CD, AppHost user secrets locally (D-371).
+// values are identifiers, not secrets: GitHub environment variables in CD, the AppHost secret store locally (D-371).
 static void AddEntraAuthentication(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
 {
     var tenantId = builder.AddParameterFromConfiguration("entra-tenant-id", EntraSettings.TenantIdKey);
