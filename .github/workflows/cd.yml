@@ -1,13 +1,84 @@
 name: CD
 
+# Manual deploy to Azure (ADR-0017, D-349): the AppHost is the only source of infrastructure. No deploy on push.
+# Setup: docs/runbooks/azure-setup.md. Values come from the `production` environment's variables (identifiers, not
+# secrets); there is no client secret: azure/login exchanges a GitHub OIDC token (workload identity federation).
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Two deploys never overlap; a queued one waits instead of cancelling the running one.
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+env:
+  ASPIRE_CLI_VERSION: 17.0.0
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
 jobs:
-  placeholder:
+  deploy:
     runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - run: echo "CD arrives in Phase 5 (see docs/ci-cd.md and ADR-0005)."
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install the Aspire CLI (pinned)
+        run: |
+          dotnet tool install --global Aspire.Cli --version "$ASPIRE_CLI_VERSION"
+          aspire --version
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy with aspire deploy
+        env:
+          Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          Azure__TenantId: ${{ vars.AZURE_TENANT_ID }}
+          Azure__Location: ${{ vars.AZURE_LOCATION }}
+          Azure__ResourceGroup: ${{ vars.AZURE_RESOURCE_GROUP }}
+          # The owner creates the resource group (runbook); the deploy never creates one.
+          Azure__AllowResourceGroupCreation: "false"
+          # Reuse the azure/login session instead of probing every credential type.
+          Azure__CredentialSource: AzureCli
+        run: >-
+          aspire deploy
+          --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj
+          --environment production
+          --non-interactive
+          --nologo
+
+      - name: Smoke test GET /health
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: |
+          fqdn=$(az resource show --resource-group "$RESOURCE_GROUP" --resource-type Microsoft.App/containerApps \
+            --name api --query properties.configuration.ingress.fqdn --output tsv)
+          url="https://${fqdn}"
+          echo "Api URL: ${url}"
+          # Scale to zero: the first request starts a replica, which then applies pending migrations (R-58).
+          for attempt in $(seq 1 30); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 "${url}/health" || true)
+            echo "Attempt ${attempt}: /health answered ${status}"
+            if [ "$status" = "200" ]; then
+              echo "### Deployed: ${url}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::/health did not answer 200 within five minutes."
+          exit 1

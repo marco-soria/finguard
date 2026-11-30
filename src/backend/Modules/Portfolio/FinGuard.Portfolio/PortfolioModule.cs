@@ -9,9 +9,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 
 namespace FinGuard.Portfolio;
 
@@ -19,10 +19,9 @@ public static class PortfolioModule
 {
     public static IHostApplicationBuilder AddPortfolioModule(this IHostApplicationBuilder builder)
     {
-        var connectionString = builder.Configuration.GetRequiredFinGuardConnectionString();
         // Singleton options: Wolverine generates handler code for them without service location (ADR-0009).
         builder.Services.AddDbContext<PortfolioDbContext>(
-            o => o.UseModuleNpgsql(connectionString, PortfolioDbContext.Schema).AddInterceptors(TenantStampingInterceptor.Instance),
+            (sp, o) => o.UseModuleNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), PortfolioDbContext.Schema).AddInterceptors(TenantStampingInterceptor.Instance),
             optionsLifetime: ServiceLifetime.Singleton);
         // EF retries off: Wolverine's Eager transactions refuse EF retry strategies; a Wolverine error policy retries (ADR-0009).
         builder.EnrichNpgsqlDbContext<PortfolioDbContext>(s =>

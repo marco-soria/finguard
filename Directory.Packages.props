@@ -20,7 +20,13 @@
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="$(AspireVersion)" />
-    <PackageVersion Include="Aspire.Npgsql" Version="$(AspireVersion)" />
+    <!-- Azure publish model (ADR-0017): Container Apps, PostgreSQL flexible server, Application Insights, Key Vault. -->
+    <PackageVersion Include="Aspire.Hosting.Azure.AppContainers" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.Azure.ApplicationInsights" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.Azure.ContainerRegistry" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.Azure.KeyVault" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.Azure.PostgreSQL" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Azure.Npgsql" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="$(AspireNpgsqlEfVersion)" />
     <!-- Local model narrator (ADR-0015): hosting in the AppHost, client in Advisory's Infrastructure. -->
     <PackageVersion Include="CommunityToolkit.Aspire.Hosting.Ollama" Version="$(AspireVersion)" />
@@ -83,6 +89,8 @@
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <!-- Builds the AppHost model in publish mode without starting anything (ADR-0017). -->
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="$(AspireVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(MicrosoftNet10Version)" />
     <!-- 10.x line, matching Microsoft.Extensions.Http.Resilience; 11.x targets .NET 11. -->
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="10.11.1" />

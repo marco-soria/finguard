@@ -19,12 +19,37 @@ Dependabot (`.github/dependabot.yml`) opens weekly grouped minor/patch updates f
 (they go through `ng update`), and a 3-day cooldown keeps PRs past pnpm 11's `minimumReleaseAge` (D-46, R-12).
 
 ## CD (`.github/workflows/cd.yml`)
-A manual placeholder until Phase 5 (ADR-0005). No secrets and no Azure steps.
+A manual deploy of the Api to Azure Container Apps (ADR-0017). One-time setup: `docs/runbooks/azure-setup.md`.
 
-### Phase 5 plan
-1. Build container images for the API and the Angular app on `main` or on a release tag.
-2. Push the images to a container registry.
-3. Log in to Azure with GitHub OIDC federated credentials (`azure/login` with `id-token: write`); no stored secrets.
-4. Deploy infrastructure as code and the images to Azure Container Apps through a protected `demo` environment
-   that requires manual approval.
-5. Provide a manual `teardown` workflow (`workflow_dispatch`) that deletes the demo resources to keep cost near zero.
+- **Trigger**: `workflow_dispatch` only. Nothing deploys on push during Phase 5 (D-349).
+- **Environment**: `production`, with the owner as required reviewer and `main` as the only deployment branch.
+- **Concurrency**: group `cd-production`. A second run waits; it never cancels a running deploy.
+- **Permissions**: `contents: read`, `id-token: write` (OIDC). No secrets: the environment holds identifiers only.
+
+| Step | What it does |
+| --- | --- |
+| Checkout, .NET SDK | SDK from `global.json` |
+| Aspire CLI | `dotnet tool install --global Aspire.Cli --version 17.0.0` (pinned in `ASPIRE_CLI_VERSION`) |
+| Azure sign-in | `azure/login@v3` with `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (workload identity federation) |
+| Deploy | `aspire deploy --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj --environment production --non-interactive` |
+| Smoke | Reads the `api` container app's ingress FQDN, polls `GET /health` for up to five minutes, prints the URL in the job summary |
+
+The deploy step passes Aspire's Azure settings as environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `Azure__SubscriptionId` | `vars.AZURE_SUBSCRIPTION_ID` |
+| `Azure__TenantId` | `vars.AZURE_TENANT_ID` |
+| `Azure__Location` | `vars.AZURE_LOCATION` (`eastus2`) |
+| `Azure__ResourceGroup` | `vars.AZURE_RESOURCE_GROUP` (`rg-finguard-prod-eus2`) |
+| `Azure__AllowResourceGroupCreation` | `false`: the owner creates the group |
+| `Azure__CredentialSource` | `AzureCli`: reuse the `azure/login` session |
+
+To preview what a deploy would create without Azure, run `aspire publish` locally (`docs/dev-environment.md`).
+
+Lint workflow files locally with the pinned actionlint image (no npx, no pnpm dlx):
+`docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:1.7.12 -color`.
+
+### Later in Phase 5
+- #25: the Angular app on Static Web Apps.
+- #27: a manual `teardown` workflow that deletes the resource group.

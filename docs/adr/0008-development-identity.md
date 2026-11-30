@@ -20,6 +20,10 @@ stack accepts stable packages only.
   `Authority` is missing (D-60). No identity-provider-specific code: Entra External ID arrives as configuration.
 - Both paths resolve the tenant the same way: Tenancy maps (`iss`, `sub`) to a tenant through `tenancy.users`.
 
+- Amendment 2026-11-30 (D-357): until Brief #24, `Authentication:AllowMissingAuthority=true` (default false, set only
+  by the AppHost publish model) lets the Api start without `Authority`. It then rejects every bearer token and logs one
+  warning. Brief #24 removes the switch.
+
 ## Consequences
 - The SPA can sign in locally with one HTTP call, and tests can issue tokens (including expired or unprovisioned
   ones) through the same issuer class.

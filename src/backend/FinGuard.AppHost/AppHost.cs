@@ -1,35 +1,122 @@
+using Azure.Provisioning;
+using Azure.Provisioning.AppContainers;
+using Azure.Provisioning.ApplicationInsights;
+using Azure.Provisioning.ContainerRegistry;
+using Azure.Provisioning.Expressions;
+using Azure.Provisioning.KeyVault;
+using Azure.Provisioning.OperationalInsights;
+using Azure.Provisioning.PostgreSql;
 using Microsoft.Extensions.Configuration;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
-var postgres = builder.AddPostgres("postgres").WithDataVolume();
+// Azure deployment (ADR-0017). `aspire run` keeps the local container on the same data volume; `aspire publish` and
+// `aspire deploy` produce an Azure Database for PostgreSQL flexible server with Microsoft Entra authentication only.
+var postgres = builder.AddAzurePostgresFlexibleServer("postgres")
+    // The default volume name is the one the plain PostgreSQL container used, so local data survives.
+    .RunAsContainer(container => container.WithDataVolume())
+    .ConfigureInfrastructure(infra =>
+    {
+        var server = infra.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
+        server.Name = "psql-finguard-prod-eus2";
+        // PostgreSQL 18 is GA on flexible server; Azure.Provisioning.PostgreSql 1.1.1 has no enum member for it yet.
+        server.Version = new BicepValue<PostgreSqlFlexibleServerVersion>(new StringLiteralExpression("18"));
+        server.Sku = new PostgreSqlFlexibleServerSku { Name = "Standard_B1ms", Tier = PostgreSqlFlexibleServerSkuTier.Burstable };
+        server.Storage = new PostgreSqlFlexibleServerStorage { StorageSizeInGB = 32 };
+        server.HighAvailability = new PostgreSqlFlexibleServerHighAvailability
+        {
+            Mode = PostgreSqlFlexibleServerHighAvailabilityMode.Disabled,
+        };
+    });
 var database = postgres.AddDatabase("finguard");
 
 var api = builder.AddDotnetProject("api", "../FinGuard.Api/FinGuard.Api.csproj")
     .WithReference(database)
-    .WaitFor(database)
-    .WithHttpHealthCheck("/health");
+    .WaitFor(database);
 
-// Local model for the AI context paragraph (ADR-0015). Off by default (D-293): opt in with FinGuard:Ai:Enabled=true
-// (`dev-session.ps1 -StartAspire -WithAi`).
-// The model name is read like an Aspire parameter (`Parameters:narrator-model`), so it changes without code.
-if (builder.Configuration.GetValue("FinGuard:Ai:Enabled", defaultValue: false))
+if (builder.ExecutionContext.IsPublishMode)
 {
-    var modelName = builder.Configuration["Parameters:narrator-model"] ?? "llama3.2:3b";
-    // The data volume keeps the downloaded model across sessions; never remove it to "clean up".
-    var narrator = builder.AddOllama("ollama")
-        .WithDataVolume()
-        // Unload the model (about 3 GB of RAM) after two idle minutes instead of Ollama's default five.
-        .WithEnvironment("OLLAMA_KEEP_ALIVE", "2m")
-        .AddModel("narrator", modelName);
-    // No WaitFor: the Api starts and serves template advisories while the model downloads or is stopped.
-    api.WithReference(narrator);
+    AddAzureHosting(builder, api);
+}
+else
+{
+    // In publish mode the readiness probe below registers the same /health check.
+    api.WithHttpHealthCheck("/health");
+    AddLocalOnlyResources(builder, api);
 }
 
-builder.AddJavaScriptApp("web", "../../frontend/finguard-web", runScriptName: "start")
-    .WithPnpm(installArgs: ["--frozen-lockfile"])
-    .WithHttpEndpoint(env: "PORT")
-    .WithReference(api)
-    .WaitFor(api);
-
 builder.Build().Run();
+
+// Publish mode only: the Container Apps environment, telemetry, Key Vault and the Api's container app settings.
+static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
+{
+    var logs = builder.AddAzureLogAnalyticsWorkspace("logs")
+        .ConfigureInfrastructure(infra =>
+            infra.GetProvisionableResources().OfType<OperationalInsightsWorkspace>().Single().Name = "log-finguard-prod-eus2");
+
+    // Basic registry (D-355); the environment gives its identity AcrPull on it.
+    var registry = builder.AddAzureContainerRegistry("acr")
+        .ConfigureInfrastructure(infra =>
+            infra.GetProvisionableResources().OfType<ContainerRegistryService>().Single().Name = "crfinguardprodeus2");
+
+    builder.AddAzureContainerAppEnvironment("cae")
+        .WithAzureLogAnalyticsWorkspace(logs)
+        .WithAzureContainerRegistry(registry)
+        // Telemetry goes to Application Insights; no dashboard component (preview API, one more public surface).
+        .WithDashboard(false)
+        .ConfigureInfrastructure(infra =>
+            infra.GetProvisionableResources().OfType<ContainerAppManagedEnvironment>().Single().Name = "cae-finguard-prod-eus2");
+
+    var appInsights = builder.AddAzureApplicationInsights("appi", logs)
+        .ConfigureInfrastructure(infra =>
+            infra.GetProvisionableResources().OfType<ApplicationInsightsComponent>().Single().Name = "appi-finguard-prod-eus2");
+
+    // Holds no secret in #23 (D-354): the Api reads it as a configuration source with its managed identity.
+    var keyVault = builder.AddAzureKeyVault("kv")
+        .ConfigureInfrastructure(infra =>
+            infra.GetProvisionableResources().OfType<KeyVaultService>().Single().Name = "kv-finguard-prod-eus2");
+
+    api.WithReference(appInsights)
+        .WithEnvironment("KeyVault__Uri", keyVault.Resource.VaultUri)
+        .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser)
+        .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
+        // Temporary until #24 brings Entra External ID (D-357): start without a token authority, reject every token.
+        .WithEnvironment("Authentication__AllowMissingAuthority", "true")
+        .WithExternalHttpEndpoints()
+#pragma warning disable ASPIREPROBES001 // Experimental probe API; it maps to the container app's probes.
+        .WithHttpProbe(ProbeType.Liveness, "/alive")
+        .WithHttpProbe(ProbeType.Readiness, "/health")
+#pragma warning restore ASPIREPROBES001
+        .PublishAsAzureContainerApp((_, app) =>
+        {
+            // Scale to zero, one replica at most: rate limits are per replica (D-301, R-54). Cold start accepted (R-33).
+            app.Template.Scale.MinReplicas = 0;
+            app.Template.Scale.MaxReplicas = 1;
+        });
+}
+
+// Run mode only: the web app moves to Static Web Apps in #25; the local model is never deployed (ADR-0015).
+static void AddLocalOnlyResources(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
+{
+    // Local model for the AI context paragraph (ADR-0015). Off by default (D-293): opt in with FinGuard:Ai:Enabled=true
+    // (`dev-session.ps1 -StartAspire -WithAi`).
+    // The model name is read like an Aspire parameter (`Parameters:narrator-model`), so it changes without code.
+    if (builder.Configuration.GetValue("FinGuard:Ai:Enabled", defaultValue: false))
+    {
+        var modelName = builder.Configuration["Parameters:narrator-model"] ?? "llama3.2:3b";
+        // The data volume keeps the downloaded model across sessions; never remove it to "clean up".
+        var narrator = builder.AddOllama("ollama")
+            .WithDataVolume()
+            // Unload the model (about 3 GB of RAM) after two idle minutes instead of Ollama's default five.
+            .WithEnvironment("OLLAMA_KEEP_ALIVE", "2m")
+            .AddModel("narrator", modelName);
+        // No WaitFor: the Api starts and serves template advisories while the model downloads or is stopped.
+        api.WithReference(narrator);
+    }
+
+    builder.AddJavaScriptApp("web", "../../frontend/finguard-web", runScriptName: "start")
+        .WithPnpm(installArgs: ["--frozen-lockfile"])
+        .WithHttpEndpoint(env: "PORT")
+        .WithReference(api)
+        .WaitFor(api);
+}

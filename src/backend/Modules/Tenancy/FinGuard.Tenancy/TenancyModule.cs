@@ -10,9 +10,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 
 namespace FinGuard.Tenancy;
 
@@ -32,9 +32,8 @@ public static class TenancyModule
             .RequireAuthenticatedUser()
             .AddRequirements(new TenantMemberRequirement()));
 
-        var connectionString = builder.Configuration.GetRequiredFinGuardConnectionString();
         builder.Services.AddDbContext<TenancyDbContext>(
-            o => o.UseModuleNpgsql(connectionString, TenancyDbContext.Schema), optionsLifetime: ServiceLifetime.Singleton);
+            (sp, o) => o.UseModuleNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), TenancyDbContext.Schema), optionsLifetime: ServiceLifetime.Singleton);
         // EF retries off: Wolverine's Eager transactions refuse EF retry strategies; a Wolverine error policy retries (ADR-0009).
         builder.EnrichNpgsqlDbContext<TenancyDbContext>(s =>
         {

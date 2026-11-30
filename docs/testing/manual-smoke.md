@@ -25,4 +25,16 @@ Before you start: note the environment, the branch or image tag, the date, and w
 | 10 | Search the logs and traces (Aspire dashboard locally, Application Insights on Azure) for an amount from the shares-heavy file (`2,200,000`, `1,562,500`), a description from a sample file and a cut-off date you used. | Nothing found, also in the model's traces: they carry model and timings, not prompts or completions. | owner |
 | 11 | Check the footer on `/login`, the submissions list and a detail page. Follow both links. | The footer shows the credits line and "Demo application. Not investment advice." on every page. "MIT License" opens the repository's `LICENSE` and "Source on GitHub" opens the repository, each in a new tab. | owner |
 
+## Azure (after each CD run, ADR-0017)
+
+Until Brief #24 there is no sign-in in Azure, so steps 1 to 11 run locally. After a deploy, check:
+
+| # | Step | Expected result | Who |
+| --- | --- | --- | --- |
+| A1 | Open the Api URL from the CD job summary at `/health` and `/alive`. | `200` with the body `Healthy`, and nothing else in the body. The first call after idle can take a while (scale to zero, R-58). | owner |
+| A2 | `GET <api>/api/v1/tenancy/me`, without a token and with any bearer token. `GET <api>/dev/token`, `<api>/openapi/v1.json` and `<api>/scalar`. | `401` for every call: no token is accepted before #24, and the development issuer and API docs are not served. | owner |
+| A3 | Application Insights `appi-finguard-prod-eus2`: open Transaction search (or Logs: `requests`) for the last 30 minutes. | The requests from A2 appear. Health probes do not (they are filtered out of traces). Logs from the Api appear in `traces`. | owner |
+| A4 | Container app `api`: Settings, then Environment variables. Key Vault `kv-finguard-prod-eus2`: Secrets. | No password, key or connection string with credentials. The database connection string has a host and a database only. The vault has no secrets. | owner |
+| A5 | Container app `api`: Log stream or Console logs, from the start of the latest revision. | "Applied migrations for …" for the four modules (or nothing to apply) and the warning that `Authentication:AllowMissingAuthority` is on. No exception. | owner |
+
 Record the result of each step (pass, fail with a short note) in the PR or the deployment notes.

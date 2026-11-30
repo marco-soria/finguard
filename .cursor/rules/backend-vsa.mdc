@@ -51,6 +51,10 @@ alwaysApply: false
   `TenantId`, `OccurredAt`. Additive changes only (a new field appended last, ADR-0011); a breaking change is a new
   versioned type (`...V2`).
 - Consumers are idempotent by `EventId`: store it with a unique index and ignore duplicates.
+- Module DbContexts use the shared data source: `AddDbContext<T>((sp, o) => o.UseModuleNpgsql(
+  sp.GetRequiredService<NpgsqlDataSource>(), T.Schema))`. Never a connection string in runtime code: the data source
+  carries Entra tokens in Azure (D-351). Only BuildingBlocks calls `UseNpgsql` (architecture test); the string overload
+  is for design-time factories and test probes.
 - Module DbContext registration: singleton options (`optionsLifetime: ServiceLifetime.Singleton`),
   `TenantStampingInterceptor.Instance`, and `DisableRetry = true` in `EnrichNpgsqlDbContext`. Otherwise Wolverine code
   generation or Eager transactions fail.
