@@ -33,8 +33,11 @@ public sealed class StartupMigrationTests(ApiFixture fixture)
                 $"SELECT count(*) FROM \"{schema}\".__ef_migrations_history", cancellationToken));
         }
 
+        // pg_locks is cluster-wide: other test classes migrate their own databases in the same container concurrently.
         Assert.Equal(0, await ScalarAsync(connectionString,
-            $"SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND ((classid::bigint << 32) | objid::bigint) = {AdvisoryLockKey}",
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' " +
+            "AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) " +
+            $"AND ((classid::bigint << 32) | objid::bigint) = {AdvisoryLockKey}",
             cancellationToken));
     }
 
