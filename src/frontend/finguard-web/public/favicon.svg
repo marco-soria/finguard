@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- FG brand mark (D-333). Letters are paths, not text: favicons cannot rely on installed fonts. Strokes are 3 units,
+       the F-G gap 2 units and the G opening 5 units, so the letters survive the 16 px render (scripts/render-favicons.mjs). -->
+  <rect width="32" height="32" rx="6" fill="#09090b"/>
+  <path fill="#818cf8" d="M6 8H14V11H9V14H12.5V17H9V24H6Z"/>
+  <path fill="#818cf8" d="M26 8H20Q16 8 16 12V20Q16 24 20 24H22Q26 24 26 20V16H21V19H23V19.5Q23 21 21.5 21H20.5Q19 21 19 19.5V12.5Q19 11 20.5 11H26Z"/>
+</svg>

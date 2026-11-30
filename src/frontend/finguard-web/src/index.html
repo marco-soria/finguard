@@ -5,7 +5,13 @@
     <title>FinGuard</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <!-- FG favicon set (D-334); regenerate the ICO and PNG with scripts/render-favicons.mjs. -->
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!-- The toolbar surface (--mat-sys-surface) in each theme. -->
+    <meta name="theme-color" content="#faf9fd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)" />
   </head>
   <body>
     <app-root></app-root>

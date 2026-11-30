@@ -67,6 +67,16 @@ move is met (`AGENTS.md`, Stack) and reports it; nobody upgrades them without ap
 | `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` | 13.6.5 | No stable 17.x (R-45) | A stable 17.x is on NuGet |
 | `CommunityToolkit.Aspire.OllamaSharp` | 13.6.1 | 17.0.0 needs `Microsoft.Extensions.AI` 11.x, which pulls .NET 11 abstractions into net10.0 (R-51, D-290) | A version needs only 10.x abstractions, or the solution moves to .NET 11 |
 
+## Regenerate the favicon set
+`src/frontend/finguard-web/public/favicon.svg` is the master of the FG mark (D-333). After changing it, rebuild the ICO
+(16, 32 and 48 px) and the 180 px `apple-touch-icon.png` from the repo root (needs `pnpm install` and Playwright's
+Chromium in the frontend, no other package):
+```powershell
+node scripts/render-favicons.mjs                          # writes public/favicon.ico and public/apple-touch-icon.png
+node scripts/render-favicons.mjs --preview <dir>          # also writes 16, 32 and 180 px PNGs to <dir> for review
+```
+Check the 16 px render before committing: the F-G gap and the G's opening must stay visible.
+
 ## Close a session
 ```powershell
 pwsh scripts/dev-session.ps1 -Report   # what this repo has running: baseline / agent / new / unknown owner
