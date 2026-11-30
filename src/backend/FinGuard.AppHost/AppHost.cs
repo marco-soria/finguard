@@ -34,6 +34,12 @@ var api = builder.AddDotnetProject("api", "../FinGuard.Api/FinGuard.Api.csproj")
     .WithReference(database)
     .WaitFor(database);
 
+// Entra External ID (ADR-0018, D-371): required to publish; locally only when the AppHost user secrets set Entra:TenantId.
+if (builder.ExecutionContext.IsPublishMode || !string.IsNullOrWhiteSpace(builder.Configuration[EntraSettings.TenantIdKey]))
+{
+    AddEntraAuthentication(builder, api);
+}
+
 if (builder.ExecutionContext.IsPublishMode)
 {
     AddAzureHosting(builder, api);
@@ -46,6 +52,19 @@ else
 }
 
 builder.Build().Run();
+
+// The Api validates Entra access tokens: authority on ciamlogin.com, audience = the API app's client id (D-370). The
+// values are identifiers, not secrets: GitHub environment variables in CD, AppHost user secrets locally (D-371).
+static void AddEntraAuthentication(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
+{
+    var tenantId = builder.AddParameterFromConfiguration("entra-tenant-id", EntraSettings.TenantIdKey);
+    var subdomain = builder.AddParameterFromConfiguration("entra-tenant-subdomain", EntraSettings.TenantSubdomainKey);
+    var apiClientId = builder.AddParameterFromConfiguration("entra-api-client-id", EntraSettings.ApiClientIdKey);
+
+    api.WithEnvironment("Authentication__Schemes__Bearer__Authority",
+            ReferenceExpression.Create($"https://{subdomain}.ciamlogin.com/{tenantId}/v2.0"))
+        .WithEnvironment("Authentication__Schemes__Bearer__Audience", apiClientId);
+}
 
 // Publish mode only: the Container Apps environment, telemetry, Key Vault and the Api's container app settings.
 static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
@@ -114,7 +133,8 @@ static void AddLocalOnlyResources(IDistributedApplicationBuilder builder, IResou
 
     builder.AddJavaScriptApp("web", "../../frontend/finguard-web", runScriptName: "start")
         .WithPnpm(installArgs: ["--frozen-lockfile"])
-        .WithHttpEndpoint(env: "PORT")
+        // Fixed proxy port: http://localhost:4200 is the SPA redirect URI registered in Entra (D-377).
+        .WithHttpEndpoint(port: 4200, env: "PORT")
         .WithReference(api)
         .WaitFor(api);
 }
@@ -124,4 +144,12 @@ static void AddLocalOnlyResources(IDistributedApplicationBuilder builder, IResou
 internal static class AzureNames
 {
     public const string Region = "cus";
+}
+
+// Configuration keys of the Entra identifiers (environment variables Entra__TenantId and so on in CD).
+internal static class EntraSettings
+{
+    public const string TenantIdKey = "Entra:TenantId";
+    public const string TenantSubdomainKey = "Entra:TenantSubdomain";
+    public const string ApiClientIdKey = "Entra:ApiClientId";
 }

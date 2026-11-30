@@ -57,6 +57,20 @@ public sealed class AzurePublishModelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Api_PublishMode_ValidatesEntraTokensFromTheEntraParameters()
+    {
+        var environment = await PublishEnvironmentAsync();
+
+        // D-370, D-371: the authority on ciamlogin.com and the audience come from the entra-* parameters, never literals.
+        Assert.Equal(
+            "https://{entra-tenant-subdomain.value}.ciamlogin.com/{entra-tenant-id.value}/v2.0",
+            environment["Authentication__Schemes__Bearer__Authority"]);
+        Assert.Equal("{entra-api-client-id.value}", environment["Authentication__Schemes__Bearer__Audience"]);
+        Assert.All(["entra-tenant-id", "entra-tenant-subdomain", "entra-api-client-id"],
+            name => Assert.Single(_model.Resources.OfType<ParameterResource>(), p => p.Name == name));
+    }
+
+    [Fact]
     public void Api_PublishMode_ScalesFromZeroToOneReplica()
     {
         var containerApp = new ContainerApp("api");
