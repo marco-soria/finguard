@@ -3,7 +3,20 @@
 One-time setup before the first deploy (ADR-0017). Done in the Azure portal and on GitHub. Nothing here costs money
 by itself. Agents never run these steps, never sign in to Azure and never run `aspire deploy`.
 
-Write down the three ids from step 4: you need them in step 8.
+Write down the three ids from step 4: you need them in step 9.
+
+## 0. Check the PostgreSQL SKU in the region
+Before you choose a region, run this in Azure Cloud Shell (or a signed-in `az`):
+```
+az postgres flexible-server list-skus --location <region> --output table
+```
+Confirm that `Standard_B1ms` is listed. If it is not, pick another region. A SKU can be missing for one subscription
+even where the region offers it in general.
+
+Lesson (D-368): East US 2 was the first choice, and the first deploy failed with `SkuNotAvailable` because
+`Standard_B1ms` was not offered to this subscription there. Every resource now lives in **Central US**. To change
+region, change `AZURE_LOCATION`, the resource group, and the `AzureNames.Region` suffix in
+`src/backend/FinGuard.AppHost/AppHost.cs` together.
 
 ## 1. Check free services
 Azure portal: search "Free services". Confirm that "Azure Database for PostgreSQL flexible server" (B1MS, 750 hours)
@@ -18,8 +31,8 @@ Portal: Cost Management, then Budgets, then Add.
 
 ## 3. Resource group
 Portal: Resource groups, then Create.
-- Name: `rg-finguard-prod-eus2`.
-- Region: **East US 2**.
+- Name: `rg-finguard-prod-cus`.
+- Region: **Central US**.
 - Tags: `workload=finguard`, `env=prod`, `owner=marco-soria`, `managedBy=aspire`.
 
 The deploy never creates a resource group (`Azure__AllowResourceGroupCreation=false` in `cd.yml`).
@@ -45,7 +58,7 @@ In `finguard-github-deploy`: Certificates & secrets, then Federated credentials,
 No client secret is ever created.
 
 ## 6. Role assignments on the resource group
-`rg-finguard-prod-eus2`: Access control (IAM), then Add role assignment. Add two assignments:
+`rg-finguard-prod-cus`: Access control (IAM), then Add role assignment. Add two assignments:
 - **Contributor**. Member: `finguard-github-deploy`.
 - **Role Based Access Control Administrator**. Member: `finguard-github-deploy`. On the conditions page, choose the
   option that allows assigning roles to service principals and managed identities only. Aspire assigns roles to two
@@ -82,7 +95,7 @@ has confirmed it yet. Until a run confirms it, give the deploy identity this one
    `finguard-github-deploy`. Scope: the subscription.
 
 This role creates and reads deployment records only. It grants no right to create, change or delete resources
-outside `rg-finguard-prod-eus2`: those actions still need Contributor, which exists only on the resource group.
+outside `rg-finguard-prod-cus`: those actions still need Contributor, which exists only on the resource group.
 
 After the first successful deploy you may test without it. Remove the assignment and run CD again. If the run still
 succeeds, `aspire deploy` does not need the role: delete the assignment and the custom role, and record it in
@@ -104,8 +117,8 @@ Repo: Settings, then Environments, then New environment `production`.
   | `AZURE_CLIENT_ID` | Application (client) ID from step 4 |
   | `AZURE_TENANT_ID` | Directory (tenant) ID from step 4 |
   | `AZURE_SUBSCRIPTION_ID` | Subscription ID from step 4 |
-  | `AZURE_LOCATION` | `eastus2` |
-  | `AZURE_RESOURCE_GROUP` | `rg-finguard-prod-eus2` |
+  | `AZURE_LOCATION` | `centralus` |
+  | `AZURE_RESOURCE_GROUP` | `rg-finguard-prod-cus` |
 
 ## 10. Deploy
 After the deploy workflow is on `main`:
@@ -119,7 +132,8 @@ in the job summary and `/health` = 200. Then go through the Azure section of `do
 - `AuthorizationFailed` on `Microsoft.Authorization/roleAssignments/write`: check step 6, in particular the RBAC
   Administrator condition.
 - `AuthorizationFailed` on `Microsoft.Resources/deployments/write` at subscription scope: check step 7.
-- A name that is already taken (`kv-finguard-prod-eus2` or `crfinguardprodeus2`): these names are global. Append `-01`
+- `SkuNotAvailable` on the PostgreSQL server: check step 0 for the region in `AZURE_LOCATION`.
+- A name that is already taken (`kv-finguard-prod-cus` or `crfinguardprodcus`): these names are global. Append `-01`
   to the Key Vault name (registry: `01`, no dash) in `src/backend/FinGuard.AppHost/AppHost.cs` through a PR. After
   deleting the resource group, Key Vault keeps the name for its soft-delete period. Purge the deleted vault (Key
   Vaults, then Manage deleted vaults) before deploying again.

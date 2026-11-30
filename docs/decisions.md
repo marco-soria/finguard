@@ -3,6 +3,20 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-11-30 (session 38: Phase 5 region moved to Central US)
+
+Branch `fix/azure-region-central-us`. The first CD run failed at `provision-postgres` with `SkuNotAvailable`.
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-368 | Phase 5 region is **Central US** (`centralus`) for every resource. East US 2 is rejected because `Standard_B1ms` is not available to this subscription there; `az postgres flexible-server list-skus --location centralus` lists it. Amends D-271 (region) and D-272 (name suffix `cus` instead of `eus2`): `rg-`, `cae-`, `psql-`, `kv-`, `log-`, `appi-finguard-prod-cus`, registry `crfinguardprodcus`. The suffix is one AppHost constant (`AzureNames.Region`); the location comes from `AZURE_LOCATION`. ADR-0017 amended | One region: no cross-region database traffic. Owner recreates the resource group and updates the GitHub variables |
+
+### Lessons
+- Check the SKU for the subscription before choosing a region: runbook step 0 runs
+  `az postgres flexible-server list-skus --location <region>` and confirms `Standard_B1ms`.
+- `StartupMigrationTests` counted advisory locks across the whole cluster and failed when another test class
+  migrated its own database at the same moment. It now counts only its own database's locks.
+
 ## Delta 2026-11-30 (session 37: Phase 5 kickoff, Brief #23 planned and executed)
 
 Branch `feat/azure-walking-skeleton`. The log ended at D-347, so the planning IDs D-348 to D-356 are kept and the

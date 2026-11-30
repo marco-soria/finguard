@@ -18,16 +18,22 @@ External ID) arrives in Brief #24, the SPA in #25.
 
    | Resource | Name | SKU / settings |
    | --- | --- | --- |
-   | Container Apps environment | `cae-finguard-prod-eus2` | Consumption workload profile, no Aspire dashboard component |
+   | Container Apps environment | `cae-finguard-prod-cus` | Consumption workload profile, no Aspire dashboard component |
    | Container app (Api) | `api` | External ingress, min 0 / max 1 replicas (D-301), liveness `/alive`, readiness `/health` |
-   | Container registry | `crfinguardprodeus2` | Basic (D-355); the environment's identity gets `AcrPull` |
-   | PostgreSQL flexible server | `psql-finguard-prod-eus2` | Version 18, `Standard_B1ms` (Burstable), 32 GB, no high availability, Entra authentication only, database `finguard` |
-   | Log Analytics workspace | `log-finguard-prod-eus2` | `PerGB2018`; also the environment's log destination |
-   | Application Insights | `appi-finguard-prod-eus2` | Workspace-based on the workspace above |
-   | Key Vault | `kv-finguard-prod-eus2` | Standard, RBAC authorization, holds no secret (D-354) |
+   | Container registry | `crfinguardprodcus` | Basic (D-355); the environment's identity gets `AcrPull` |
+   | PostgreSQL flexible server | `psql-finguard-prod-cus` | Version 18, `Standard_B1ms` (Burstable), 32 GB, no high availability, Entra authentication only, database `finguard` |
+   | Log Analytics workspace | `log-finguard-prod-cus` | `PerGB2018`; also the environment's log destination |
+   | Application Insights | `appi-finguard-prod-cus` | Workspace-based on the workspace above |
+   | Key Vault | `kv-finguard-prod-cus` | Standard, RBAC authorization, holds no secret (D-354) |
    | Managed identities | generated (`api_identity-…`, `cae_mi-…`) | User-assigned: the Api's own, and the environment's pull identity |
 
    Names follow CAF (D-272) through `ConfigureInfrastructure`; only the identities keep generated names.
+
+   Amendment 2026-11-30 (D-368): every resource is in **Central US** (`centralus`, suffix `cus`). The first deploy
+   to East US 2 failed with `SkuNotAvailable`: `Standard_B1ms` is not offered to this subscription there, and
+   `az postgres flexible-server list-skus` lists it in Central US. One region for everything, so there is no
+   cross-region database traffic. The suffix is one AppHost constant (`AzureNames.Region`). The location comes
+   from the deploy settings (`AZURE_LOCATION`), not from code.
 3. **Passwordless PostgreSQL (D-350, D-351).** `AddAzurePostgresFlexibleServer` with `RunAsContainer` locally, on the
    same data volume as before. The Api registers one `NpgsqlDataSource` with `AddAzureNpgsqlDataSource`. In Azure the
    connection string has no password, so the data source gets Microsoft Entra tokens for the Api's managed identity.
