@@ -10,6 +10,9 @@ internal static class ForwardedHeadersSetup
 {
     public const string EnabledKey = "ForwardedHeaders:Enabled";
 
+    // ASP.NET Core's own switch: environment variable ASPNETCORE_FORWARDEDHEADERS_ENABLED.
+    private const string PlatformEnabledKey = "ForwardedHeaders_Enabled";
+
     public static IHostApplicationBuilder AddFinGuardForwardedHeaders(this IHostApplicationBuilder builder)
     {
         builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -29,7 +32,9 @@ internal static class ForwardedHeadersSetup
     /// <summary>First in the pipeline, so every later middleware (rate limiting included) sees the client IP.</summary>
     public static WebApplication UseFinGuardForwardedHeaders(this WebApplication app)
     {
-        if (app.Configuration.GetValue<bool>(EnabledKey))
+        // ASPNETCORE_FORWARDEDHEADERS_ENABLED (set by Aspire on Container Apps) already runs the same middleware first,
+        // with these options. Running it twice would consume a second, client-written X-Forwarded-For entry.
+        if (app.Configuration.GetValue<bool>(EnabledKey) && !app.Configuration.GetValue<bool>(PlatformEnabledKey))
         {
             app.UseForwardedHeaders();
         }
