@@ -18,7 +18,7 @@ var postgres = builder.AddAzurePostgresFlexibleServer("postgres")
     .ConfigureInfrastructure(infra =>
     {
         var server = infra.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
-        server.Name = "psql-finguard-prod-eus2";
+        server.Name = $"psql-finguard-prod-{AzureNames.Region}";
         // PostgreSQL 18 is GA on flexible server; Azure.Provisioning.PostgreSql 1.1.1 has no enum member for it yet.
         server.Version = new BicepValue<PostgreSqlFlexibleServerVersion>(new StringLiteralExpression("18"));
         server.Sku = new PostgreSqlFlexibleServerSku { Name = "Standard_B1ms", Tier = PostgreSqlFlexibleServerSkuTier.Burstable };
@@ -52,12 +52,12 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
 {
     var logs = builder.AddAzureLogAnalyticsWorkspace("logs")
         .ConfigureInfrastructure(infra =>
-            infra.GetProvisionableResources().OfType<OperationalInsightsWorkspace>().Single().Name = "log-finguard-prod-eus2");
+            infra.GetProvisionableResources().OfType<OperationalInsightsWorkspace>().Single().Name = $"log-finguard-prod-{AzureNames.Region}");
 
     // Basic registry (D-355); the environment gives its identity AcrPull on it.
     var registry = builder.AddAzureContainerRegistry("acr")
         .ConfigureInfrastructure(infra =>
-            infra.GetProvisionableResources().OfType<ContainerRegistryService>().Single().Name = "crfinguardprodeus2");
+            infra.GetProvisionableResources().OfType<ContainerRegistryService>().Single().Name = $"crfinguardprod{AzureNames.Region}");
 
     builder.AddAzureContainerAppEnvironment("cae")
         .WithAzureLogAnalyticsWorkspace(logs)
@@ -65,16 +65,16 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
         // Telemetry goes to Application Insights; no dashboard component (preview API, one more public surface).
         .WithDashboard(false)
         .ConfigureInfrastructure(infra =>
-            infra.GetProvisionableResources().OfType<ContainerAppManagedEnvironment>().Single().Name = "cae-finguard-prod-eus2");
+            infra.GetProvisionableResources().OfType<ContainerAppManagedEnvironment>().Single().Name = $"cae-finguard-prod-{AzureNames.Region}");
 
     var appInsights = builder.AddAzureApplicationInsights("appi", logs)
         .ConfigureInfrastructure(infra =>
-            infra.GetProvisionableResources().OfType<ApplicationInsightsComponent>().Single().Name = "appi-finguard-prod-eus2");
+            infra.GetProvisionableResources().OfType<ApplicationInsightsComponent>().Single().Name = $"appi-finguard-prod-{AzureNames.Region}");
 
     // Holds no secret in #23 (D-354): the Api reads it as a configuration source with its managed identity.
     var keyVault = builder.AddAzureKeyVault("kv")
         .ConfigureInfrastructure(infra =>
-            infra.GetProvisionableResources().OfType<KeyVaultService>().Single().Name = "kv-finguard-prod-eus2");
+            infra.GetProvisionableResources().OfType<KeyVaultService>().Single().Name = $"kv-finguard-prod-{AzureNames.Region}");
 
     api.WithReference(appInsights)
         .WithEnvironment("KeyVault__Uri", keyVault.Resource.VaultUri)
@@ -119,4 +119,11 @@ static void AddLocalOnlyResources(IDistributedApplicationBuilder builder, IResou
         .WithHttpEndpoint(env: "PORT")
         .WithReference(api)
         .WaitFor(api);
+}
+
+// CAF name suffix for every Azure resource (D-272, D-368). The location itself comes from the deploy settings
+// (`Azure__Location`); keep this suffix in step with it.
+internal static class AzureNames
+{
+    public const string Region = "cus";
 }
