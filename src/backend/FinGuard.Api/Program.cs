@@ -16,7 +16,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.AddNpgsqlDataSource(ModuleDbContextOptions.ConnectionName);
+// One data source for EF, Dapper and Wolverine: Entra tokens when the connection string has no password (D-351).
+builder.AddAzureNpgsqlDataSource(ModuleDbContextOptions.ConnectionName);
 
 builder.AddTenancyModule();
 builder.AddPortfolioModule();

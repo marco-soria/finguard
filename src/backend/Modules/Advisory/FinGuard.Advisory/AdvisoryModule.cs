@@ -10,10 +10,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 using Wolverine;
 
 namespace FinGuard.Advisory;
@@ -25,10 +25,9 @@ public static class AdvisoryModule
 
     public static IHostApplicationBuilder AddAdvisoryModule(this IHostApplicationBuilder builder)
     {
-        var connectionString = builder.Configuration.GetRequiredFinGuardConnectionString();
         // Singleton options: Wolverine generates handler code for them without service location (ADR-0009).
         builder.Services.AddDbContext<AdvisoryDbContext>(
-            o => o.UseModuleNpgsql(connectionString, AdvisoryDbContext.Schema).AddInterceptors(TenantStampingInterceptor.Instance),
+            (sp, o) => o.UseModuleNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), AdvisoryDbContext.Schema).AddInterceptors(TenantStampingInterceptor.Instance),
             optionsLifetime: ServiceLifetime.Singleton);
         // EF retries off: Wolverine's Eager transactions refuse EF retry strategies; a Wolverine error policy retries (ADR-0009).
         builder.EnrichNpgsqlDbContext<AdvisoryDbContext>(s =>
