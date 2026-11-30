@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace FinGuard.Api.IntegrationTests.Tenancy;
 
@@ -11,7 +9,7 @@ public sealed class ProductionEnvironmentTests(ApiFixture fixture)
     [Fact]
     public async Task DevToken_ProductionEnvironment_IsNotServed()
     {
-        await using var factory = new ProductionFactory(fixture.ConnectionString);
+        await using var factory = new ProductionApiFactory(fixture.ConnectionString);
         using var client = factory.CreateClient();
 
         using var response = await client.PostAsJsonAsync(
@@ -28,7 +26,7 @@ public sealed class ProductionEnvironmentTests(ApiFixture fixture)
     [InlineData("/scalar")]
     public async Task OpenApi_DisabledOutsideDevelopment_IsNotServed(string path)
     {
-        await using var factory = new ProductionFactory(fixture.ConnectionString);
+        await using var factory = new ProductionApiFactory(fixture.ConnectionString);
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
@@ -37,19 +35,5 @@ public sealed class ProductionEnvironmentTests(ApiFixture fixture)
         // Not mapped (Api:Docs:Enabled defaults to false), so the fallback policy answers 401 before routing's 404.
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.DoesNotContain("openapi", body, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private sealed class ProductionFactory(string connectionString) : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment("Production");
-            builder.UseSetting("ConnectionStrings:finguard", connectionString);
-            builder.UseSetting("KeyVault:Uri", string.Empty);
-            builder.UseSetting("APPLICATIONINSIGHTS_CONNECTION_STRING", string.Empty);
-            // Never contacted: the request carries no token, so no metadata is fetched.
-            builder.UseSetting("Authentication:Schemes:Bearer:Authority", "https://login.invalid/finguard-tests");
-            builder.UseSetting("Authentication:Schemes:Bearer:Audience", "finguard-api");
-        }
     }
 }

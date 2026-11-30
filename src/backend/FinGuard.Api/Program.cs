@@ -42,9 +42,9 @@ app.UseFinGuardForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+await app.ApplyModuleMigrationsAsync();
 if (app.Environment.IsDevelopment())
 {
-    await app.ApplyModuleMigrationsAsync();
     await app.Services.SeedDevelopmentTenantsAsync(app.Lifetime.ApplicationStopping);
 }
 
