@@ -1,6 +1,7 @@
 # ADR-0014: Advisory facts, template narrator and narrative validation
 
 - Status: Accepted
+- Superseded in part by D-302 (routes now under `/api/v1`)
 - Date: 2026-11-26
 
 ## Context

@@ -50,6 +50,17 @@ describe('App', () => {
     expect(element.querySelector('main router-outlet')).not.toBeNull();
   });
 
+  it('shows the brand monogram as a home link before the heading', () => {
+    const element = render(false);
+
+    const brand = element.querySelector<HTMLAnchorElement>('header a.app-brand');
+    expect(brand?.textContent?.trim()).toBe('FG');
+    expect(brand?.getAttribute('href')).toBe('/');
+    expect(brand?.getAttribute('aria-label')).toBe('FinGuard home');
+    const heading = element.querySelector('header h1')!;
+    expect(brand!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows no tenant and no sign-out button when signed out', () => {
     const element = render(false);
 

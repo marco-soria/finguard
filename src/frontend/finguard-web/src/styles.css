@@ -8,4 +8,7 @@
   --fg-status-warning-fg: light-dark(#6b4300, #ffd98a);
   --fg-status-breached-bg: var(--mat-sys-error);
   --fg-status-breached-fg: var(--mat-sys-on-error);
+  /* Brand mark (D-333): the marcosoria.dev accent, Tailwind 4 indigo-700 / indigo-400 (hover indigo-800 / -300). */
+  --fg-brand: light-dark(oklch(45.7% 0.24 277.023), oklch(67.3% 0.182 276.935));
+  --fg-brand-hover: light-dark(oklch(39.8% 0.195 277.366), oklch(78.5% 0.115 274.713));
 }

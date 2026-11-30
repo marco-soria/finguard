@@ -4,6 +4,37 @@
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 
+.app-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Text monogram like marcosoria.dev's (D-333): system mono, no web font. */
+.app-brand {
+  border-radius: 4px;
+  color: var(--fg-brand);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.app-brand:hover {
+  color: var(--fg-brand-hover);
+}
+
+.app-brand:focus {
+  outline: none;
+}
+
+.app-brand:focus-visible {
+  outline: 2px solid var(--fg-brand);
+  outline-offset: 2px;
+}
+
 .app-header h1 {
   margin: 0;
   font: var(--mat-sys-title-large);

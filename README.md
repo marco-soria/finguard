@@ -15,7 +15,7 @@ an AI narrative. It is a portfolio project built local-first, at near-zero cost 
 | 2 Portfolio ingestion | ✓ Done | CSV validation, rejected files with errors, idempotent uploads, current submission per cut-off date, `SubmissionAccepted` event to Compliance |
 | 3 Compliance | ✓ Done | Domain model and versioned global limit policy ([ADR-0012](docs/adr/0012-compliance-domain-model.md)), evaluation of every accepted submission with `EvaluationCompleted`, result API, result on the submission detail page, light and dark theme (one toolbar button; follows the operating system until you choose) |
 | 4 Advisory | ✓ Done | Deterministic rebalance proposal ([ADR-0013](docs/adr/0013-rebalance-engine.md)) stored with every evaluation, in `EvaluationCompleted`, the API and the detail page. Template narrative for every evaluation, validated against its facts ([ADR-0014](docs/adr/0014-advisory-narrative.md)). Optional AI context paragraph from a local model, with no figures or statuses, shown only when it passes validation ([ADR-0015](docs/adr/0015-model-narrator.md)) |
-| Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21) |
+| Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21); FG brand mark and favicon set (Brief #22) |
 | 5 Azure | Planned | Container Apps, Static Web Apps, Entra External ID, Key Vault, observability |
 
 Event flow today: an accepted upload publishes `SubmissionAccepted` (class totals) through the outbox in the same
@@ -26,11 +26,15 @@ publishes `EvaluationCompleted` with its rebalance proposal; `GET /api/v1/compli
 The detail page of an accepted submission shows its compliance result: overall status, policy version, one row per
 asset class (book value, share, limit, utilization, status), the alerts and the rebalancing proposal (current,
 proposed and signed change per class that moves, with a totals row), followed by the Advisory section: a plain-text
-narrative of the result. Screenshots from the sample data:
+narrative of the result. Screenshots from the sample data (template narrative, model off):
 
 | Light | Dark |
 | --- | --- |
-| ![Breached sample submission, light theme](docs/images/evaluation-light.png) | ![Breached sample submission, dark theme](docs/images/evaluation-dark.png) |
+| ![Detail page of the breached sample in the light theme: status, asset classes, alerts, rebalancing proposal with totals, advisory and footer](docs/images/evaluation-light.png) | ![The same detail page in the dark theme](docs/images/evaluation-dark.png) |
+
+| History |
+| --- |
+| ![Submission history filtered to a cut-off date range, with Accepted, Current and Rejected rows and the Load more button](docs/images/history-light.png) |
 
 How the AI context works ([ADR-0015](docs/adr/0015-model-narrator.md)): the template writes the whole narrative, every
 figure and every status, and is never replaced, so the page never waits for a model. When the local model is switched
@@ -48,13 +52,13 @@ Every decision is recorded in the [decisions log](docs/decisions.md) (append-onl
 
 ```mermaid
 flowchart LR
-  SPA["Angular SPA"] -->|"HTTPS + bearer token"| API["Api (Minimal APIs) "]
+  SPA["Angular SPA"] -->|"HTTPS + bearer token"| API["Api<br/>Minimal APIs"]
   subgraph Monolith["Modular monolith (.NET 10)"]
     API --> Tenancy
     API --> Portfolio
     API --> Compliance
     API --> Advisory
-    Portfolio -. "integration events" .-> Outbox[("Wolverine outbox ")]
+    Portfolio -. "integration events" .-> Outbox[("Wolverine<br/>outbox")]
     Outbox -.-> Compliance
     Compliance -.-> Outbox
     Outbox -.-> Advisory
@@ -169,13 +173,13 @@ the version and a snapshot of the limits, so earlier evaluations keep their vers
 
 | Suite | Command | Tests |
 | --- | --- | --- |
-| Backend unit | `dotnet test --project tests/FinGuard.UnitTests` | 187 |
-| Backend integration (Testcontainers PostgreSQL, Docker required) | `dotnet test --project tests/FinGuard.Api.IntegrationTests` | 107 |
-| Architecture | `dotnet test --project tests/FinGuard.ArchitectureTests` | 15 |
-| Frontend (Vitest) | `pnpm test` in `src/frontend/finguard-web` | 73 |
-| End to end (Playwright, against `aspire run`) | `$env:E2E_BASE_URL = '<web url>'; pnpm e2e` | 4 |
+| Backend unit | `dotnet test --project tests/FinGuard.UnitTests` | 440 |
+| Backend integration (Testcontainers PostgreSQL, Docker required) | `dotnet test --project tests/FinGuard.Api.IntegrationTests` | 215 |
+| Architecture | `dotnet test --project tests/FinGuard.ArchitectureTests` | 20 |
+| Frontend (Vitest) | `pnpm test` in `src/frontend/finguard-web` | 172 |
+| End to end (Playwright, against `aspire run`) | `$env:E2E_BASE_URL = '<web url>'; pnpm e2e` | 15 |
 
-Counts as of Brief #11 (2026-11-20). Architecture tests enforce module boundaries, tenant rules and messaging
+Counts as of Brief #22 (2026-11-30); the E2E count excludes the README screenshot specs (`@screenshots`). Architecture tests enforce module boundaries, tenant rules and messaging
 conventions by convention-based discovery. Banned APIs (for example `IgnoreQueryFilters` and `DateTime.UtcNow`) fail
 the build through `src/backend/BannedSymbols.txt` (RS0030). CI runs format, build, tests, lint and the frontend build
 on every pull request.
@@ -188,7 +192,7 @@ src/frontend/         Angular app (finguard-web), Playwright E2E in e2e/
 tests/                unit, integration and architecture tests
 samples/portfolios/   sample CSV files with their expected outcomes
 docs/                 ADRs, architecture, decisions log, briefs, workflow guides
-scripts/              dev-session.ps1 (session snapshot, Aspire start and stop)
+scripts/              dev-session.ps1 (session snapshot, Aspire start and stop), OpenAPI snapshot, favicon renderer
 .claude/ .cursor/     path-scoped rules for AI coding agents
 ```
 
