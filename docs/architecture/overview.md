@@ -118,7 +118,7 @@ When a narrator model is configured (ADR-0015), the template advisory is stored 
 cascades `RefineNarrative`. That step runs on its own queue (`advisory-refinement`, one message at a time) in a handler
 without a DbContext, so no transaction is open during the model call. It asks one Agent Framework agent (no tools) for
 one context paragraph from class names only, normalizes it, validates it (no digits, no amount or percent words, no
-status wording, plain text, one paragraph of 150 to 700 characters) and cascades `StoreRefinedNarrative`, which sets
+status wording, plain text, one paragraph of 150 to 700 characters, at most 60 words and 3 sentences) and cascades `StoreRefinedNarrative`, which sets
 `ai_context` only while the advisory is still `Pending`. The template narrative is never replaced (D-293). A timeout, a
 model error or a failed check adds nothing and records the reason; nothing goes to the error queue. The model is off by
 default (`dev-session.ps1 -StartAspire -WithAi` opts in).

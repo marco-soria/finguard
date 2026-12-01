@@ -20,7 +20,8 @@ alwaysApply: false
 - No retry of model calls (SDK retries off, no resilience handler); a 429 is the outcome `rate_limited` (D-415).
 - The template always writes the narrative, every figure and status; it is never replaced. The model only adds one
   `ai_context` paragraph, stored only after `AiContextValidator` passes: no digits, no amount or percent symbols or
-  words, no status wording, plain text, one paragraph of 150 to 700 characters, no disclaimer (ADR-0015, D-293).
+  words, no status wording, plain text, one paragraph of 150 to 700 characters, at most 60 words and 3 sentences,
+  no disclaimer (ADR-0015, D-293, D-433).
 - The model agent has fixed instructions only: no tools, no memory, no MCP. Prompt input is class names, the reduced
   and receiving classes and the target in words (`NarratorPrompt`): no figures, no statuses. Changing the instructions
   bumps `NarratorPrompt.Version` and the snapshot hash.

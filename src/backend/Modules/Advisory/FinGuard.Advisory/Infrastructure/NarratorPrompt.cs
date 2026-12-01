@@ -4,15 +4,15 @@ using FinGuard.Advisory.Features.WriteAdvisory;
 namespace FinGuard.Advisory.Infrastructure;
 
 /// <summary>
-/// The model's fixed instructions and its input (D-284, D-293, ADR-0015). The model writes one context paragraph next
-/// to the template, which already states every figure and status. The input is class names only: which classes the
-/// proposal reduces and which receive money, and the rebalancing target in words. No amounts, no ratios, no statuses,
-/// no ids, no tenant data and no free text (D-250). No few-shot examples. Change <see cref="Instructions"/> only with a
-/// new <see cref="Version"/>.
+/// The model's fixed instructions and its input (D-284, D-293, D-433, ADR-0015). The model writes one short context
+/// paragraph next to the template, which already states every figure and status. The input is class names only: which
+/// classes the proposal reduces and which receive money, and the rebalancing target in words. No amounts, no ratios, no
+/// statuses, no ids, no tenant data and no free text (D-250). No few-shot examples. Change <see cref="Instructions"/>
+/// only with a new <see cref="Version"/>.
 /// </summary>
 public static class NarratorPrompt
 {
-    public const string Version = "2026-11-27.2";
+    public const string Version = "2026-12-01.3";
 
     public const string Instructions = """
         You add one paragraph of context to a portfolio compliance advisory, for a finance reader, in English.
@@ -27,8 +27,9 @@ public static class NarratorPrompt
         - Never use these words: breach, breached, exceeds, exceeded, above the limit, warning, near the limit,
           compliant, within the limit, limit used.
         - Give no investment advice: no buy or sell recommendations, no timing, no forecasts, no products.
-        - Plain text only: exactly one paragraph, no Markdown, no headings, no lists, no bold, no links, no HTML.
-        - Write between thirty and one hundred words. Add no disclaimer and no closing remark.
+        - Plain text only: exactly one paragraph of two or three short sentences, no Markdown, no headings, no lists,
+          no bold, no links, no HTML.
+        - Write at most forty-five words. Add no disclaimer and no closing remark.
         """;
 
     /// <summary>The target in words: the ratio itself is a figure, and figures belong to the template only.</summary>

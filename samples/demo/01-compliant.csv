@@ -1,0 +1,9 @@
+position_id,asset_class,book_value,currency,description
+CSH-201,cash,800000.00,USD,Operating account at Example Bank
+CSH-202,cash,500000.00,USD,Money market fund (fictional)
+FI-201,fixed_income,600000.00,USD,Short-term treasury fund
+FI-202,fixed_income,400000.00,USD,Investment-grade bond fund
+SH-201,shares,500000.00,USD,Global equity index fund
+SH-202,shares,350000.00,USD,Dividend equity fund (fictional)
+RE-201,real_estate,500000.00,USD,Office building in Sample City
+RE-202,real_estate,350000.00,USD,Logistics warehouse (fictional)

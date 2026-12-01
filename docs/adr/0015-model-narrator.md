@@ -51,6 +51,12 @@ that may contain none of them.
    class names, the classes the proposal reduces and those that receive money, and the target in words: no amounts,
    no ratios, no statuses, no ids, no tenant data, no free text (D-250). One revision only; no further tuning before
    Phase 5.
+   **Amendment (D-433, Brief #27): prompt v3** (`2026-12-01.3`). The paragraph must read well on screen, so the
+   instructions ask for one paragraph of two or three short sentences and at most forty-five words. The validator
+   (item 5) adds two caps after the character bounds: at most 60 words (whitespace-separated) and at most 3 sentences
+   (split after `.`, `!` or `?` followed by whitespace). Over either cap the reason is `Length` (outcome
+   `rejected_length`) and the template stays alone; the model text is never truncated. The prompt aims below the cap
+   so a model that overshoots a little still passes.
 7. **Agent (D-285).** `AgentFrameworkNarrator` builds one `ChatClientAgent` (Microsoft.Agents.AI 1.28.0) over the
    injected `IChatClient`, with instructions and a low temperature only: no tools, no memory, no MCP. Agent Framework,
    `Microsoft.Extensions.AI` and Ollama types live only in `FinGuard.Advisory.Infrastructure` (architecture tests).

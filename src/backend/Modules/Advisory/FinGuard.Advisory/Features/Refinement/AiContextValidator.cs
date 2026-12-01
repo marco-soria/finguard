@@ -6,12 +6,15 @@ namespace FinGuard.Advisory.Features.Refinement;
 /// <summary>
 /// The rules for the model's context paragraph (D-293, ADR-0015). The template states every figure and status, so the
 /// paragraph may contain none: no digits, no amount or percent symbols or words, no status wording; plain text, one
-/// paragraph of 150 to 700 characters. Pure. Errors are fixed messages: never the offending text.
+/// paragraph of 150 to 700 characters, at most 60 words and 3 sentences (D-433). Pure. Errors are fixed messages: never
+/// the offending text.
 /// </summary>
 public static partial class AiContextValidator
 {
     public const int MinLength = 150;
     public const int MaxLength = 700;
+    public const int MaxWords = 60;
+    public const int MaxSentences = 3;
 
     public static readonly Error Digits = Error.Validation(
         "Advisory.Context.Digits", "The AI context contains a digit.");
@@ -26,7 +29,7 @@ public static partial class AiContextValidator
         "Advisory.Context.Format", "The AI context is not plain text.");
 
     public static readonly Error Length = Error.Validation(
-        "Advisory.Context.Length", "The AI context is not one paragraph of the allowed length.");
+        "Advisory.Context.Length", "The AI context is not one paragraph of the allowed length, words or sentences.");
 
     /// <summary>Checks in this order: digits, symbols, status wording, format, length. Expects <see cref="Normalize"/> output.</summary>
     public static Result Validate(string text)
@@ -53,7 +56,10 @@ public static partial class AiContextValidator
             return Format;
         }
 
-        return text.Length is < MinLength or > MaxLength || text.Contains("\n\n", StringComparison.Ordinal)
+        return text.Length is < MinLength or > MaxLength
+               || text.Contains("\n\n", StringComparison.Ordinal)
+               || Whitespace().Split(text).Length > MaxWords
+               || SentenceEnd().Split(text).Length > MaxSentences
             ? Length
             : Result.Success();
     }
@@ -86,6 +92,13 @@ public static partial class AiContextValidator
 
     [GeneratedRegex(@"https?://|www\.|\]\(", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Url();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex Whitespace();
+
+    // shortcut: an abbreviation such as "e.g. " also ends a sentence; fine for a cap, upgrade if the model uses them.
+    [GeneratedRegex(@"(?<=[.!?])\s+(?=\S)", RegexOptions.CultureInvariant)]
+    private static partial Regex SentenceEnd();
 
     [GeneratedRegex(@"\n[ \t]*\n\s*", RegexOptions.CultureInvariant)]
     private static partial Regex ParagraphBreak();

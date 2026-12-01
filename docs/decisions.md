@@ -3,6 +3,41 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-01 (session 46: Brief #27 recording readiness)
+
+Branch `feat/recording-readiness` (after #49). ADR-0015 amended (prompt v3).
+
+### Planning decisions (session 44: Brief #27 planning)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-432 | Demo portfolios live in `samples/demo/` with one verified expected result each; no database seeding for demos | |
+| D-433 | AI context prompt v3: 2–3 sentences, at most 60 words; validator enforces word and sentence caps (`rejected_length`) | ADR-0015 |
+| D-434 | Videos: product demo 75–90 s, technical deep dive 4–5 min, no teaser; recorded on a prepared demo organization, sign-in not shown | Replaces the earlier 3–4 / 10–12 min plan |
+| D-435 | Video links: YouTube; README gets one line after upload (docs-only commit, no redeploy); marcosoria.dev embeds the product demo and links the technical video | D-420 |
+| D-436 | Scripts that read booleans from `az` normalize case | Lesson from #49 |
+
+### Decisions and approved deviations (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-437 | Demo files (policy v1 limits read from the `ComplianceDbContext` seed). Utilization per class (cash, fixed income, shares, real estate): `01-compliant` 0.8125, 0.8333, 0.85, 0.85 on USD 4,000,000; `02-warning` 0.80, 0.8333, **0.92**, 0.80 on USD 4,000,000; `03-breached` 0.75, 0.80, **1.20**, 0.64 on USD 5,000,000 (proposal `Full`: Shares −437,500.00 to Real estate, Cash and Fixed income); `04-resubmission` 0.825, 0.8333, 0.84, 0.84 on USD 5,000,000. `DemoPortfolioTests` uploads each one over HTTP (template only), checks status, alerts, the `Full` proposal of 03, 04 as current for 03's cut-off date, tenant isolation, and fails when a file has no expected result | |
+| D-438 | Owner adjustment: the prompt asks for **at most forty-five words** (in words: the instructions have no digits) while the validator caps stay at 60 words and 3 sentences, so a small overshoot still passes; a unit test keeps the prompt target below the cap. Prompt version `2026-12-01.3` | Amends the D-433 prompt wording |
+| D-439 | Caps: words = whitespace-separated tokens; sentences = splits after `.`, `!` or `?` followed by whitespace (an abbreviation such as "e.g." counts as an end, accepted). Both reuse reason `Length` (outcome `rejected_length`, already in the meter), checked after the 150–700 character bounds, which stay. Shared test texts (`ValidContext`, the integration `Context`) shortened to 3 sentences and 48 words | |
+| D-440 | Manual smoke: local step 13 (demo files, upload order) and Azure step A12 (upload `03-breached.csv` in the demo organization before recording; report a `rejected_length` outcome before recording). The brief's `docs/manual-smoke.md` is `docs/testing/manual-smoke.md` | Owner-approved |
+| D-441 | No direct Azure model call from the agent: the owner's `az` user has no data-plane role on the Foundry account (only the Api's managed identity has one) and the owner chose not to change RBAC. gpt-5-mini with prompt v3 is checked after CD through the app (A12) | Owner decision |
+
+### Results
+- Preflight: `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` newest stable 13.6.5 (17.x is `17.0.0-preview.1` only); `CommunityToolkit.Aspire.OllamaSharp` newest 17.0.0 (verified before, R-51). Both unchanged.
+- Backend `dotnet test -c Release`: 819 / 819 (804 before: +8 demo integration, +7 unit). `dotnet format --verify-no-changes` clean, Release build 0 warnings. Frontend: lint clean, 289 / 289, build ok.
+- E2E (`pnpm e2e`, local Aspire in development sign-in): 18 / 18 twice.
+- Local `-WithAi` (llama3.2:3b, prompt v3), `03-breached.csv` uploaded twice: both `Accepted`, 2 sentences, 42 and 47 words. Ollama checks the shape and the caps, not the final Azure output.
+- The owner's local setup runs in Entra mode (AppHost secrets and `public/runtime-config.local.json`). For this run only: `Entra__TenantId` set to whitespace for the agent's `aspire start` and the local runtime config renamed while Aspire ran, then restored; user secrets unchanged.
+- Nothing deployed; no CD, no `az` change.
+
+### Next step
+Owner: merge, run CD (`min_replicas` `0`), do smoke A12 with `03-breached.csv`, then record the videos with the
+planning chat's guide. Next brief: Brief #28 (README links, tag `v1.0.0-azure`, teardown) and a `-DevAuth` switch in
+`dev-session.ps1` that runs Aspire in development sign-in temporarily, so agents stop needing a manual workaround.
+
 ## Delta 2026-12-01 (session 45: CD keyless check fix)
 
 Branch `fix/cd-keyless-check` (after #48). CD failed in "Check the narrator model is keyless": `az --output tsv` prints
