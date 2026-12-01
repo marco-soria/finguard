@@ -3,6 +3,23 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-01 (session 45: CD keyless check fix)
+
+Branch `fix/cd-keyless-check` (after #48). CD failed in "Check the narrator model is keyless": `az --output tsv` prints
+booleans as `True`, and the step compared with `true`, so a keyless account failed the check.
+
+### Decisions (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-431 | The keyless check moves to `scripts/check-model-keyless.sh` (stdin: the `az ... --output tsv` lines). It compares `disableLocalAuth` case-insensitively (`${keyless,,}`) and still fails on `False`, an empty value, `None`, any other text, or no account. `scripts/check-model-keyless.test.sh` (10 cases, plain bash) runs in CI's `infra` job | `jq` was the alternative; plain bash runs the same way locally and in CI |
+
+### Results
+- `bash scripts/check-model-keyless.test.sh`: 10 / 10 locally. `actionlint` 1.7.12 and `shellcheck` (stable image) clean.
+- No .NET or frontend change. Nothing deployed; CD not run.
+
+### Next step
+Owner: run CD again (`min_replicas` `0`), then Brief #26 Appendix B steps 3 to 5.
+
 ## Delta 2026-12-01 (session 44: narrator model quota fix after the first Brief #26 CD run)
 
 Branch `fix/narrator-model-quota` (after #47). The first CD run failed at the model deployment: on this subscription

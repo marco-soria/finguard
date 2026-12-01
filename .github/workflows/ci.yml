@@ -97,6 +97,8 @@ jobs:
         run: az bicep build --file infra/static-web-app.bicep --stdout > /dev/null
       - name: Build the demo workbook template
         run: az bicep build --file infra/workbook.bicep --stdout > /dev/null
+      - name: Test the CD keyless check
+        run: bash scripts/check-model-keyless.test.sh
 
   ci-gate:
     if: always()
