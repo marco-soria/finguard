@@ -11,8 +11,8 @@ namespace FinGuard.UnitTests.Advisory;
 public sealed class NarratorPromptTests
 {
     // Snapshot of the instructions. Changing them is a prompt change: bump NarratorPrompt.Version and this hash.
-    private const string InstructionsSha256 = "FF1B85D3B66929FEB3E54D2AB30A87617B904C4FEBC9C45DFCE6FD4E2B29C365";
-    private const string ExpectedVersion = "2026-11-27.2";
+    private const string InstructionsSha256 = "77610B73BA5A72617028E13C57886FF540480B3E28F0174896A2A24CBC998B82";
+    private const string ExpectedVersion = "2026-12-01.3";
 
     [Fact]
     public void Input_SharesHeavy_NamesReducedAndReceivingClasses()
@@ -64,6 +64,23 @@ public sealed class NarratorPromptTests
     {
         // A number in the instructions could be copied into the paragraph (no few-shot numbers, D-284).
         Assert.DoesNotContain(NarratorPrompt.Instructions, char.IsDigit);
+    }
+
+    [Fact]
+    public void Instructions_Always_AskForTwoOrThreeShortSentences()
+    {
+        Assert.Contains("exactly one paragraph of two or three short sentences", NarratorPrompt.Instructions,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Instructions_WordTarget_IsBelowTheValidatorCap()
+    {
+        // The prompt has no digits, so its target is in words; the margin absorbs a model that overshoots (D-433).
+        const int promptWordTarget = 45;
+
+        Assert.Contains("Write at most forty-five words.", NarratorPrompt.Instructions, StringComparison.Ordinal);
+        Assert.True(promptWordTarget < FinGuard.Advisory.Features.Refinement.AiContextValidator.MaxWords);
     }
 
     private static FinGuard.Compliance.Contracts.Events.EvaluationCompleted Sample(string name) => name switch

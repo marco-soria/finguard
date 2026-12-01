@@ -3,12 +3,11 @@ namespace FinGuard.UnitTests.Advisory;
 /// <summary>Model-style texts: a valid AI context paragraph and real model answers that must fail (D-293).</summary>
 internal static class ModelTextTestData
 {
-    /// <summary>One paragraph, class names only: no figures, no symbols, no status wording.</summary>
+    /// <summary>One paragraph, class names only: no figures, no symbols, no status wording; 3 sentences, 48 words.</summary>
     public const string ValidContext =
-        "Holding too much of the portfolio in Shares concentrates its risk in one kind of asset, so a fall in that " +
-        "market would weigh heavily on the whole portfolio. Moving Shares back to a fixed safety margin below its " +
-        "maximum allocation spreads that money across Cash, Fixed income and Real estate, which keeps the portfolio " +
-        "diversified and leaves room for market movements before any class reaches its maximum again.";
+        "Holding too much of the portfolio in Shares concentrates its risk in one kind of asset. Moving Shares back " +
+        "to a safety margin below its maximum allocation spreads that money across Cash, Fixed income and Real " +
+        "estate. That keeps the portfolio diversified and leaves room for market movements.";
 
     /// <summary>
     /// Full rewrites from llama3.2:3b on 2026-11-27 that passed the first design's four rules but stated wrong class

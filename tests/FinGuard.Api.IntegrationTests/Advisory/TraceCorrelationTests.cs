@@ -15,10 +15,9 @@ namespace FinGuard.Api.IntegrationTests.Advisory;
 public sealed class TraceCorrelationTests : IClassFixture<ModelNarratorHost>, IDisposable
 {
     private const string Context =
-        "Holding too much of the portfolio in Shares concentrates its risk in one kind of asset, so a fall in that " +
-        "market would weigh heavily on the whole portfolio. Moving Shares back to a fixed safety margin below its " +
-        "maximum allocation spreads that money across Cash, Fixed income and Real estate, which keeps the portfolio " +
-        "diversified and leaves room for market movements before any class reaches its maximum again.";
+        "Holding too much of the portfolio in Shares concentrates its risk in one kind of asset. Moving Shares back " +
+        "to a safety margin below its maximum allocation spreads that money across Cash, Fixed income and Real " +
+        "estate. That keeps the portfolio diversified and leaves room for market movements.";
 
     private readonly ModelNarratorHost _host;
     private readonly ConcurrentBag<Activity> _activities = [];

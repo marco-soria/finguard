@@ -82,7 +82,8 @@ public sealed partial class AiContextValidatorTests
     [Fact]
     public void Validate_Exactly150Or700_Succeeds()
     {
-        var long700 = (ValidContext + string.Concat(Enumerable.Repeat(" More context.", 40)))[..700];
+        // Long words keep 700 characters under the word cap: one sentence of 44 words.
+        var long700 = OneSentence(44, "Diversification")[..699] + ".";
 
         Assert.Equal((true, true), (
             AiContextValidator.Validate(ValidContext[..150]).IsSuccess, AiContextValidator.Validate(long700).IsSuccess));
@@ -91,9 +92,36 @@ public sealed partial class AiContextValidatorTests
     [Fact]
     public void Validate_LongerThan700_FailsWithLength()
     {
-        var text = (ValidContext + string.Concat(Enumerable.Repeat(" More context.", 40)))[..701];
+        var text = OneSentence(44, "Diversification")[..700] + ".";
 
         Assert.Equal(AiContextValidator.Length, AiContextValidator.Validate(text).Error);
+    }
+
+    [Fact]
+    public void Validate_ThreeSentencesUnderSixtyWords_Succeeds()
+    {
+        Assert.Equal((3, 48), (Sentences(ValidContext), Words(ValidContext)));
+        Assert.True(AiContextValidator.Validate(ValidContext).IsSuccess);
+    }
+
+    [Fact]
+    public void Validate_SixtyWords_Succeeds()
+    {
+        Assert.True(AiContextValidator.Validate(OneSentence(AiContextValidator.MaxWords)).IsSuccess);
+    }
+
+    [Fact]
+    public void Validate_SixtyOneWords_FailsWithLength()
+    {
+        Assert.Equal(AiContextValidator.Length, AiContextValidator.Validate(OneSentence(61)).Error);
+    }
+
+    [Theory]
+    [InlineData(" It also limits concentration.")]
+    [InlineData(" It also limits concentration! Does it help? Yes.")]
+    public void Validate_FourSentencesOrMore_FailsWithLength(string extra)
+    {
+        Assert.Equal(AiContextValidator.Length, AiContextValidator.Validate(ValidContext + extra).Error);
     }
 
     [Fact]
@@ -132,6 +160,14 @@ public sealed partial class AiContextValidatorTests
 
         Assert.Equal("First line second line.\n\nNext paragraph.", AiContextValidator.Normalize(text));
     }
+
+    // Short words keep a word-cap case inside the character bounds; long words do the opposite.
+    private static string OneSentence(int words, string word = "Shares") =>
+        string.Join(' ', Enumerable.Repeat(word, words)) + ".";
+
+    private static int Words(string text) => text.Split(' ').Length;
+
+    private static int Sentences(string text) => text.Count(c => c is '.' or '!' or '?');
 
     [GeneratedRegex(@"[\d$%]")]
     private static partial Regex Figures();
