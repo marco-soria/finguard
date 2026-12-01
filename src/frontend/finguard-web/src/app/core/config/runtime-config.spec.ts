@@ -35,7 +35,7 @@ describe('loadRuntimeConfig', () => {
       [RUNTIME_CONFIG_PATH]: () => json({ auth: { mode: 'dev' } }),
     });
 
-    expect(await loadRuntimeConfig(fetchFn)).toEqual({ auth: { mode: 'dev' } });
+    expect(await loadRuntimeConfig(fetchFn)).toEqual({ apiBaseUrl: '', auth: { mode: 'dev' } });
   });
 
   it('prefers the local override when it is served', async () => {
@@ -44,7 +44,7 @@ describe('loadRuntimeConfig', () => {
       [RUNTIME_CONFIG_PATH]: () => json({ auth: { mode: 'dev' } }),
     });
 
-    expect(await loadRuntimeConfig(fetchFn)).toEqual({ auth: entra });
+    expect(await loadRuntimeConfig(fetchFn)).toEqual({ apiBaseUrl: '', auth: entra });
     expect(fetchFn).not.toHaveBeenCalledWith(RUNTIME_CONFIG_PATH, expect.anything());
   });
 
@@ -70,14 +70,46 @@ describe('parseRuntimeConfig', () => {
     [{ auth: { ...entra, apiScope: undefined } }, '"auth.apiScope" is required'],
     [{ auth: { ...entra, authority: 'not a url' } }, '"auth.authority" must be an absolute URL'],
     [{ auth: { ...entra, redirectUri: 'http://finguard.example' } }, 'must use https'],
+    [
+      { apiBaseUrl: 'http://api.finguard.example', auth: entra },
+      '"apiBaseUrl" must be an https origin',
+    ],
+    [
+      { apiBaseUrl: 'https://api.finguard.example/api', auth: entra },
+      '"apiBaseUrl" must be an https origin',
+    ],
+    [
+      { apiBaseUrl: 'https://user@api.finguard.example', auth: entra },
+      '"apiBaseUrl" must be an https origin',
+    ],
+    [{ apiBaseUrl: '/api', auth: entra }, '"apiBaseUrl" must be an absolute URL'],
+    [{ apiBaseUrl: 42, auth: entra }, '"apiBaseUrl" must be a string'],
   ])('rejects %j', (value, reason) => {
     expect(() => parseRuntimeConfig(value)).toThrow(reason);
   });
 
   it('keeps only the dev mode for a dev config', () => {
     expect(parseRuntimeConfig({ auth: { mode: 'dev', clientId: 'ignored' } })).toEqual({
+      apiBaseUrl: '',
       auth: { mode: 'dev' },
     });
+  });
+});
+
+describe('parseRuntimeConfig apiBaseUrl and redirectUri', () => {
+  it('keeps an https Api origin and drops a trailing slash', () => {
+    const config = parseRuntimeConfig({ apiBaseUrl: 'https://api.finguard.example/', auth: entra });
+
+    expect(config.apiBaseUrl).toBe('https://api.finguard.example');
+  });
+
+  it('defaults redirectUri to the page origin when the file omits it (D-397)', () => {
+    const config = parseRuntimeConfig(
+      { auth: { ...entra, redirectUri: undefined } },
+      'https://finguard.example',
+    );
+
+    expect(config.auth).toEqual({ ...entra, redirectUri: 'https://finguard.example' });
   });
 });
 

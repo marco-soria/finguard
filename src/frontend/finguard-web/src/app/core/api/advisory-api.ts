@@ -1,5 +1,5 @@
 import { httpResource, HttpResourceRef } from '@angular/common/http';
-import { Injectable, Signal } from '@angular/core';
+import { inject, Injectable, Signal } from '@angular/core';
 import { API_BASE } from './api-base';
 
 /**
@@ -29,13 +29,17 @@ export const ADVISORY_NOT_FOUND = 'Advisory.Advisory.NotFound';
 /** Advisory endpoints. Resource factories must run in an injection context (D-102). */
 @Injectable({ providedIn: 'root' })
 export class AdvisoryApi {
+  private readonly apiBase = inject(API_BASE);
+
   /** No request while `submissionId` is undefined. */
   advisory(
     submissionId: Signal<string | undefined>,
   ): HttpResourceRef<AdvisoryResponse | undefined> {
     return httpResource<AdvisoryResponse>(() => {
       const id = submissionId();
-      return id ? `${API_BASE}/advisory/submissions/${encodeURIComponent(id)}/advisory` : undefined;
+      return id
+        ? `${this.apiBase}/advisory/submissions/${encodeURIComponent(id)}/advisory`
+        : undefined;
     });
   }
 }

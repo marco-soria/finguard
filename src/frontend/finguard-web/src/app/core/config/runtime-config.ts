@@ -14,17 +14,19 @@ export interface EntraAuthConfig {
   authority: string;
   /** `api://<api-client-id>/access_as_user` */
   apiScope: string;
-  /** The SPA's registered redirect URI, for example `http://localhost:4200`. */
+  /** A registered redirect URI. Optional in the file: defaults to the page origin, so every host works (D-397). */
   redirectUri: string;
 }
 
 export interface RuntimeConfig {
+  /** The Api origin (`https://...`, no path); empty means same origin through the dev proxy (D-394). */
+  apiBaseUrl: string;
   auth: DevAuthConfig | EntraAuthConfig;
 }
 
 export const RUNTIME_CONFIG = new InjectionToken<RuntimeConfig>('RUNTIME_CONFIG');
 
-/** The committed file (dev mode). CD writes the production one in #25. */
+/** The committed file (dev mode). CD writes the production one (D-394). */
 export const RUNTIME_CONFIG_PATH = '/runtime-config.json';
 
 /** Optional, gitignored local override (Entra testing on http://localhost:4200). Wins when present. */
@@ -72,26 +74,61 @@ async function tryFetchJson(fetchFn: Fetch, path: string): Promise<unknown> {
   }
 }
 
-export function parseRuntimeConfig(value: unknown): RuntimeConfig {
+/** `pageOrigin` is the default `redirectUri` in entra mode (D-397). */
+export function parseRuntimeConfig(
+  value: unknown,
+  pageOrigin: string = globalThis.location.origin,
+): RuntimeConfig {
   const auth = isObject(value) ? value['auth'] : undefined;
   if (!isObject(auth)) {
     throw new RuntimeConfigError('"auth" is missing.');
   }
+  const apiBaseUrl = optionalOrigin(value as Record<string, unknown>, 'apiBaseUrl');
   if (auth['mode'] === 'dev') {
-    return { auth: { mode: 'dev' } };
+    return { apiBaseUrl, auth: { mode: 'dev' } };
   }
   if (auth['mode'] !== 'entra') {
     throw new RuntimeConfigError('"auth.mode" must be "dev" or "entra".');
   }
   return {
+    apiBaseUrl,
     auth: {
       mode: 'entra',
       clientId: requiredText(auth, 'clientId'),
       authority: requiredUrl(auth, 'authority'),
       apiScope: requiredText(auth, 'apiScope'),
-      redirectUri: requiredUrl(auth, 'redirectUri'),
+      redirectUri: isBlank(auth['redirectUri']) ? pageOrigin : requiredUrl(auth, 'redirectUri'),
     },
   };
+}
+
+function isBlank(value: unknown): boolean {
+  return (
+    value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+  );
+}
+
+/** Empty when absent; otherwise exactly an `https://` origin, so the token never reaches a path-prefixed lookalike. */
+function optionalOrigin(config: Record<string, unknown>, key: string): string {
+  const value = config[key];
+  if (isBlank(value)) {
+    return '';
+  }
+  if (typeof value !== 'string') {
+    throw new RuntimeConfigError(`"${key}" must be a string.`);
+  }
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    throw new RuntimeConfigError(`"${key}" must be an absolute URL.`);
+  }
+  if (url.protocol !== 'https:' || url.origin !== value.trim().replace(/\/$/, '')) {
+    throw new RuntimeConfigError(
+      `"${key}" must be an https origin with no path, for example https://api.example.com.`,
+    );
+  }
+  return url.origin;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
