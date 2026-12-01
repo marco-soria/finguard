@@ -3,6 +3,72 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-01 (session 43: Brief #26 planned and executed, AI context from Azure AI Foundry, telemetry)
+
+Branch `feat/foundry-narrator-and-telemetry` (after #46). ADR-0020.
+
+### Planning decisions (session 43)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-412 | Azure model provisioned by Aspire's stable Azure OpenAI hosting integration (`Aspire.Hosting.Azure.CognitiveServices` 17.0.0) in publish mode: account `foundry` (keyless, `disableLocalAuth: true`), deployment `narrator`, role emitted in the same `aspire deploy`. Not hand-written Bicep, not `Aspire.Hosting.Foundry` while preview | Amended by the owner at plan approval (the brief said `infra/foundry.bicep`): the Api identity exists only after `aspire deploy` |
+| D-413 | Model `gpt-5.4-mini` `2026-03-17`, Global Standard, capacity 10, pinned in the AppHost; GA, retires 2027-09-21 (Microsoft's model retirement schedule, updated 2026-11-24). Reasoning effort `low` (option). gpt-4.1-mini excluded (Deprecated); gpt-5-mini `2025-08-07` fails the six-month rule (2027-02-06 in the owner's reading of the table) | Owner choice |
+| D-414 | The Api reaches the model with its managed identity (Cognitive Services OpenAI User, its only role on the account); exactly one narrator provider per environment; no API keys anywhere | ADR-0006 amended by ADR-0020 |
+| D-415 | Model 429 is the outcome `rate_limited`, template kept, no retry; narrator timeout 30 s in Azure | |
+| D-416 | Application Insights workbook `finguard-demo` deployed by CD; 100 % trace sampling during Phase 5 | |
+| D-417 | CD `min_replicas` input (0/1) for recording | D-301 |
+| D-418 | README screenshots captured from Azure by an owner-assisted script | D-336 |
+| D-419 | Alice and Bob stay development-only (ADR-0008); production uses only Entra sign-up; reviewers sign up with an email one-time code or watch the videos | |
+| D-420 | Videos: the product demo is embedded on marcosoria.dev's FinGuard section; the technical video is linked from there and from the README | |
+
+### Decisions and approved deviations (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-421 | Client: the `OpenAI` SDK 2.14.0 on the Azure OpenAI v1 endpoint (`<endpoint>/openai/v1/`, appended once) with `BearerTokenPolicy(DefaultAzureCredential, scope)`, adapted by `Microsoft.Extensions.AI.OpenAI` 10.11.0. `Azure.AI.OpenAI` is not used (R-65). Scope option `Advisory:Foundry:TokenScope` (default `https://cognitiveservices.azure.com/.default`; https and `/.default` required). `OPENAI001` suppressed in `FoundryChatClient.cs` only | Owner approval |
+| D-422 | Connection names: `foundry-narrator` (Azure; the deployment is still named `narrator`, D-272) and `narrator` (local Ollama), so the Api tells the providers apart. Endpoint and deployment come from the connection string Aspire injects (`Endpoint=...;Deployment=narrator`). Options section `Advisory:Foundry`: `TokenScope`, `ReasoningEffort` (`low`, `medium`, `high`), `ModelName` (the label "Written by an AI model (...)"; the AppHost sets `gpt-5.4-mini`, because the SDK reports the deployment name) | |
+| D-423 | gpt-5.x reasoning models take no temperature: the Foundry pipeline clears it and sends the reasoning effort; the agent's options stay the same for every provider. The SDK's retry policy is off (`maxRetries: 0`); the client does not use `IHttpClientFactory`, so no resilience handler applies (D-292). A 429 surfaces as `NarratorRateLimitedException` (port level), so the handler never sees SDK types | Unit test on the wire: v1 URL, bearer token, `reasoning_effort`, no `temperature`, no `api-key`, one request on 429 and on 500 |
+| D-424 | The integration emits kind `OpenAI` (not `AIServices`), API `2025-09-01`, name `foundry-<uniqueString(rg)>`; the AppHost adds `versionUpgradeOption: NoAutoUpgrade` so the pinned version stays. Checked in `aspire publish` output: `disableLocalAuth: true`, one role assignment (Cognitive Services OpenAI User), `AZURE_CLIENT_ID` of the Api identity in the container | |
+| D-425 | CD: `Deploy__MinReplicas` from the `min_replicas` input (the AppHost accepts only 0 or 1, else the publish fails); after the health smoke, "Deploy the demo workbook" (`infra/workbook.bicep`, stable name) and "Check the narrator model is keyless" (names and `disableLocalAuth` only). No Foundry Bicep step. CI builds `infra/workbook.bicep` | |
+| D-426 | Correlation: one trace id from the HTTP request through `SubmissionAccepted`, `EvaluationCompleted`, `RefineNarrative` and `StoreRefinedNarrative` (integration test with an `ActivityListener`, no exporter package). Propagation already worked; no fix. ServiceDefaults now exports the `Experimental.Microsoft.Extensions.AI` source and meter (sensitive data off) and sets Azure Monitor to `SamplingRatio = 1` without a traces-per-second limit | The brief said an in-memory exporter; the listener sees the same spans |
+| D-427 | `/me` for an unprovisioned identity: code, D-374, D-384, ADR-0018, the OpenAPI document and the tests already agree (`GET /api/v1/tenancy/me` answers 404 `Tenancy.NotProvisioned`; module endpoints answer 403 with the same code). No change. The brief's "the Api answers 403" was not reproduced in development; if Azure shows 403 on `/me`, it is the scope check (D-370), not provisioning | Flagged to the owner |
+| D-428 | Manual smoke A9 is now the Application Insights check (one upload end to end, refinement outcome); the web app's headers and runtime config stay checked by the CD smoke step | Brief wording |
+| D-429 | `e2e-azure/screenshots.azure.ts` (run by `scripts/capture-azure-screenshots.ps1`) writes the four images; `check-azure-signin.ps1` now runs only `signin.azure.ts`. README references `advisory-ai-light.png`, which lands with the owner's image commit | |
+
+### Preflight facts (2026-12-01)
+- `Aspire.Hosting.Foundry` 17.0.0-preview.1 and `Aspire.Azure.AI.OpenAI` 13.6.5-preview.1 are preview only.
+  `Aspire.Hosting.Azure.CognitiveServices` 17.0.0 is stable: `Azure.Provisioning.CognitiveServices` 1.2.0,
+  `Microsoft.Extensions.*` 10.0.15, no preview dependency.
+- `Azure.AI.OpenAI` newest stable 2.1.0 (pins `OpenAI` 2.1.0); 2.9.0-beta.1 newest overall. `Microsoft.Extensions.AI.OpenAI`
+  10.11.0 depends on `Microsoft.Extensions.AI.Abstractions` 10.11.0 and `OpenAI` 2.14.0 (11.0.x exists and is not used).
+  `OpenAI` 2.14.0 depends on `System.ClientModel` only.
+- Pinned packages unchanged: `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` no stable 17.x;
+  `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 still needs Microsoft.Extensions.AI 11 (D-367).
+- Bicep API versions: `Microsoft.Insights/workbooks@2023-06-01`; the account and deployment come from Aspire
+  (`2025-09-01`).
+
+### Results
+- Backend `dotnet test -c Release`: 800 / 800 (baseline 761): provider selection and health checks, connection and
+  options validation, the Foundry wire test, 429 and 500 without retry, `rate_limited`; AppHost (deployment, single
+  role, environment, `foundry` absent in run mode, `min_replicas` 0/1 and rejected values); architecture (OpenAI types
+  only in Advisory Infrastructure, no key credential type, no key setting); trace correlation.
+  `dotnet format --verify-no-changes` clean, build 0 warnings.
+- Vitest 289 / 289, `pnpm lint` and `pnpm build` clean. E2E 18 / 18 twice in dev mode (`Entra__TenantId` blank for the
+  session, the owner's `runtime-config.local.json` set aside, then restored).
+- `aspire publish` (placeholder identifiers) and `az bicep build` for `infra/workbook.bicep` clean; `actionlint` 1.7.12
+  clean. Nothing deployed.
+
+### Risks
+- **R-65** Stable `Azure.AI.OpenAI` (2.1.0) is incompatible with `Microsoft.Extensions.AI.OpenAI` 10.x; the OpenAI SDK
+  with the v1 endpoint is used until a stable `Azure.AI.OpenAI` catches up. `OPENAI001` APIs can change on upgrade.
+  (The owner asked for R-52, which already names the AI context quality risk.)
+- **R-52** open: the AI context's acceptance is re-measured with Foundry by the owner's Azure check (Appendix B).
+- **R-66** First Azure run: role propagation can give `model_error` for a few minutes; a 401 from the model means the
+  token scope (switch `Advisory__Foundry__TokenScope` to `https://ai.azure.com/.default`, runbook step 12); a quota
+  error stops CD at the deployment (runbook step 12.1).
+
+### Next step
+Owner: Appendix B of Brief #26 (CD run, AI context check, workbook, screenshots). Then Brief #27: recording support,
+release `v1.0.0-azure`, teardown of `rg-finguard-prod-cus`, Phase 6 handover.
+
 ## Delta 2026-12-01 (session 42: post-#25 fixes, Azure sign-in hardening)
 
 Branch `fix/azure-signin-hardening` (after #45). The owner's end-to-end check in Azure passes (sign-up, onboarding,

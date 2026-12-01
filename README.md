@@ -6,6 +6,8 @@ global maximum-allocation limits per asset class (`cash`, `fixed_income`, `share
 `breached`, raises alerts near the limits and produces a rebalancing advisory: a deterministic proposal explained by
 an AI narrative. It is a portfolio project built local-first, at near-zero cost until the Azure phase.
 
+**Live demo:** [finguard.marcosoria.dev](https://finguard.marcosoria.dev) (sign up with an email one-time code).
+
 ## Status
 
 | Phase | State | Scope |
@@ -16,7 +18,7 @@ an AI narrative. It is a portfolio project built local-first, at near-zero cost 
 | 3 Compliance | ✓ Done | Domain model and versioned global limit policy ([ADR-0012](docs/adr/0012-compliance-domain-model.md)), evaluation of every accepted submission with `EvaluationCompleted`, result API, result on the submission detail page, light and dark theme (one toolbar button; follows the operating system until you choose) |
 | 4 Advisory | ✓ Done | Deterministic rebalance proposal ([ADR-0013](docs/adr/0013-rebalance-engine.md)) stored with every evaluation, in `EvaluationCompleted`, the API and the detail page. Template narrative for every evaluation, validated against its facts ([ADR-0014](docs/adr/0014-advisory-narrative.md)). Optional AI context paragraph from a local model, with no figures or statuses, shown only when it passes validation ([ADR-0015](docs/adr/0015-model-narrator.md)) |
 | Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21); FG brand mark and favicon set (Brief #22) |
-| 5 Azure | In progress | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24); the web app on Azure Static Web Apps at [finguard.marcosoria.dev](https://finguard.marcosoria.dev) with CORS and security headers ([ADR-0019](docs/adr/0019-web-app-hosting.md), Brief #25). Next: Azure AI Foundry |
+| 5 Azure | In progress | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24); the web app on Azure Static Web Apps at [finguard.marcosoria.dev](https://finguard.marcosoria.dev) with CORS and security headers ([ADR-0019](docs/adr/0019-web-app-hosting.md), Brief #25); the AI context written by `gpt-5.4-mini` in Azure AI Foundry through the Api's managed identity, a `finguard-demo` Application Insights workbook and screenshots from Azure ([ADR-0020](docs/adr/0020-ai-context-in-azure-foundry.md), Brief #26). Next: video support and the `v1.0.0-azure` release |
 
 Event flow today: an accepted upload publishes `SubmissionAccepted` (class totals) through the outbox in the same
 transaction, and Compliance stores its own portfolio snapshot from it ([ADR-0011](docs/adr/0011-portfolio-compliance-integration-contract.md)).
@@ -26,15 +28,16 @@ publishes `EvaluationCompleted` with its rebalance proposal; `GET /api/v1/compli
 The detail page of an accepted submission shows its compliance result: overall status, policy version, one row per
 asset class (book value, share, limit, utilization, status), the alerts and the rebalancing proposal (current,
 proposed and signed change per class that moves, with a totals row), followed by the Advisory section: a plain-text
-narrative of the result. Screenshots from the sample data (template narrative, model off):
+narrative of the result. Screenshots from the deployed app with the shares-heavy sample (template narrative plus the
+AI context from Azure AI Foundry):
 
 | Light | Dark |
 | --- | --- |
 | ![Detail page of the breached sample in the light theme: status, asset classes, alerts, rebalancing proposal with totals, advisory and footer](docs/images/evaluation-light.png) | ![The same detail page in the dark theme](docs/images/evaluation-dark.png) |
 
-| History |
-| --- |
-| ![Submission history filtered to a cut-off date range, with Accepted, Current and Rejected rows and the Load more button](docs/images/history-light.png) |
+| History | Advisory with AI context |
+| --- | --- |
+| ![Submission history with Accepted, Current and Rejected rows](docs/images/history-light.png) | ![The Advisory section: the template narrative, then the Context subsection written by an AI model, labelled with the model name](docs/images/advisory-ai-light.png) |
 
 How the AI context works ([ADR-0015](docs/adr/0015-model-narrator.md)): the template writes the whole narrative, every
 figure and every status, and is never replaced, so the page never waits for a model. When the local model is switched
@@ -186,6 +189,8 @@ Live demo: [https://finguard.marcosoria.dev](https://finguard.marcosoria.dev) (s
 - a Basic container registry
 - Log Analytics with Application Insights
 - a Key Vault
+- an Azure OpenAI account (keys disabled) with the model deployment `narrator` (`gpt-5.4-mini`, Global Standard, the
+  smallest capacity), called by the Api with its managed identity ([ADR-0020](docs/adr/0020-ai-context-in-azure-foundry.md))
 
 The Api applies its migrations at startup under a database lock and answers `/health` and `/alive` anonymously.
 Business endpoints accept only Entra External ID access tokens with the `access_as_user` scope; the CD smoke step
@@ -197,6 +202,9 @@ The same workflow provisions the web app on Azure Static Web Apps (Free, `swa-fi
 a strict Content Security Policy, HSTS and the other security headers; the Api accepts cross-origin calls only from
 the web app's exact origins ([ADR-0019](docs/adr/0019-web-app-hosting.md)). The Api keeps its default Container Apps
 hostname.
+CD also deploys the Application Insights workbook `finguard-demo` ([`infra/workbook.bicep`](infra/workbook.bicep)):
+requests and failures, latency, one upload followed end to end, AI context outcomes, model calls with 429s and cold
+starts. Its input `min_replicas` (`0` or `1`) keeps one Api replica warm while recording.
 The Entra external tenant lives in `rg-finguard-shared-cus`, so tearing down `rg-finguard-prod-cus` never deletes it.
 
 Cost: PostgreSQL is in the 12-month free services, Container Apps stays within its free grant at demo traffic, and

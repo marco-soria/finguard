@@ -87,6 +87,9 @@ move is met (`AGENTS.md`, Stack) and reports it; nobody upgrades them without ap
 | Package | Pinned | Reason | Move when |
 | --- | --- | --- | --- |
 | `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` | 13.6.5 | No stable 17.x (R-45) | A stable 17.x is on NuGet |
+| `Azure.AI.OpenAI` | not used | Newest stable 2.1.0 pins `OpenAI` 2.1.0; `Microsoft.Extensions.AI.OpenAI` 10.11.0 needs `OpenAI` >= 2.14.0. The Foundry client uses `OpenAI` 2.14.0 on the v1 endpoint instead (R-65, ADR-0020) | A stable `Azure.AI.OpenAI` built on `OpenAI` >= 2.14.0 |
+| `Aspire.Hosting.Foundry`, `Aspire.Azure.AI.OpenAI` | not used | Preview only (17.0.0-preview.1). `Aspire.Hosting.Azure.CognitiveServices` 17.0.0 (stable) models the account instead (D-412) | Stable 17.x without 11.x abstractions |
+| `Microsoft.Extensions.AI.OpenAI` | 10.11.0 | Same line as `Microsoft.Extensions.AI`; 11.x pulls .NET 11 abstractions (R-51) | With the move to .NET 11 |
 | `Aspire.Hosting.EntityFrameworkCore` | not used | Migration bundles are preview only; the Api migrates at startup instead (D-352) | A stable 17.x exists and the four-context setup fits |
 | `CommunityToolkit.Aspire.OllamaSharp` | 13.6.1 | 17.0.0 is verified (D-290, D-367): it needs `Microsoft.Extensions.AI` 11.x, which pulls .NET 11 abstractions into net10.0 (R-51). Preflights report "unchanged" without re-checking 17.0.0 | A version newer than 17.0.0 needs only 10.x abstractions, or the solution moves to .NET 11 |
 
