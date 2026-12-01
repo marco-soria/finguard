@@ -1,6 +1,7 @@
 name: CD
 
-# Manual deploy to Azure (ADR-0017, D-349): the AppHost is the only source of infrastructure. No deploy on push.
+# Manual deploy to Azure (ADR-0017, D-349): the AppHost is the source of the Api's infrastructure; the web app's Static
+# Web App comes from infra/static-web-app.bicep, which Aspire cannot model (ADR-0019, D-391). No deploy on push.
 # Setup: docs/runbooks/azure-setup.md. Values come from the `production` environment's variables (identifiers, not
 # secrets); there is no client secret: azure/login exchanges a GitHub OIDC token (workload identity federation).
 on:
@@ -17,6 +18,9 @@ concurrency:
 env:
   ASPIRE_CLI_VERSION: 17.0.0
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  # CAF name, suffix in step with AzureNames.Region in the AppHost (D-391).
+  SWA_NAME: swa-finguard-prod-cus
+  WEB_DIST: src/frontend/finguard-web/dist/finguard-web/browser
 
 jobs:
   deploy:
@@ -27,9 +31,9 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -38,25 +42,49 @@ jobs:
           dotnet tool install --global Aspire.Cli --version "$ASPIRE_CLI_VERSION"
           aspire --version
 
+      - name: Check the production variables
+        env:
+          ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          ENTRA_TENANT_SUBDOMAIN: ${{ vars.ENTRA_TENANT_SUBDOMAIN }}
+          ENTRA_API_CLIENT_ID: ${{ vars.ENTRA_API_CLIENT_ID }}
+          ENTRA_WEB_CLIENT_ID: ${{ vars.ENTRA_WEB_CLIENT_ID }}
+          SPA_ORIGINS: ${{ vars.SPA_ORIGINS }}
+        # Fails before deploying instead of publishing an Api that cannot start (D-372, D-395). Names only, never
+        # values, except the SPA origins, which are public URLs.
+        run: |
+          missing=0
+          for name in ENTRA_TENANT_ID ENTRA_TENANT_SUBDOMAIN ENTRA_API_CLIENT_ID ENTRA_WEB_CLIENT_ID SPA_ORIGINS; do
+            if [ -z "${!name}" ]; then echo "::error::The production environment variable ${name} is not set."; missing=1; fi
+          done
+          [ "$missing" = "0" ] || exit 1
+          IFS=',' read -ra origins <<< "$SPA_ORIGINS"
+          for origin in "${origins[@]}"; do
+            if ! [[ "$origin" =~ ^https://[a-z0-9.-]+$ ]]; then
+              echo "::error::SPA_ORIGINS must be exact https origins, comma separated, no spaces or paths: '${origin}'."
+              exit 1
+            fi
+          done
+
       - name: Sign in to Azure (OIDC)
-        uses: azure/login@v3
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Check the Entra variables
+      - name: Provision the Static Web App
+        id: swa
         env:
-          ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
-          ENTRA_TENANT_SUBDOMAIN: ${{ vars.ENTRA_TENANT_SUBDOMAIN }}
-          ENTRA_API_CLIENT_ID: ${{ vars.ENTRA_API_CLIENT_ID }}
-        # Fails before deploying instead of publishing an Api that cannot start (D-372). Names only, never values.
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          LOCATION: ${{ vars.AZURE_LOCATION }}
+        # Idempotent: a second run leaves the Free app as it is (D-391).
         run: |
-          missing=0
-          for name in ENTRA_TENANT_ID ENTRA_TENANT_SUBDOMAIN ENTRA_API_CLIENT_ID; do
-            if [ -z "${!name}" ]; then echo "::error::The production environment variable ${name} is not set."; missing=1; fi
-          done
-          exit $missing
+          hostname=$(az deployment group create --resource-group "$RESOURCE_GROUP" --name static-web-app \
+            --template-file infra/static-web-app.bicep \
+            --parameters name="$SWA_NAME" location="$LOCATION" \
+            --query properties.outputs.defaultHostname.value --output tsv)
+          echo "Static Web App default hostname: ${hostname}"
+          echo "hostname=${hostname}" >> "$GITHUB_OUTPUT"
 
       - name: Deploy with aspire deploy
         env:
@@ -72,6 +100,8 @@ jobs:
           Entra__TenantId: ${{ vars.ENTRA_TENANT_ID }}
           Entra__TenantSubdomain: ${{ vars.ENTRA_TENANT_SUBDOMAIN }}
           Entra__ApiClientId: ${{ vars.ENTRA_API_CLIENT_ID }}
+          # The web app's exact origins (D-395): the AppHost's spa-origins parameter, the Api's CORS policy.
+          Spa__Origins: ${{ vars.SPA_ORIGINS }}
         run: >-
           aspire deploy
           --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj
@@ -93,7 +123,7 @@ jobs:
             status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 "${url}/health" || true)
             echo "Attempt ${attempt}: /health answered ${status}"
             if [ "$status" = "200" ]; then
-              echo "### Deployed: ${url}" >> "$GITHUB_STEP_SUMMARY"
+              echo "### Api: ${url}" >> "$GITHUB_STEP_SUMMARY"
               echo "url=${url}" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -114,3 +144,105 @@ jobs:
             echo "::error::A business endpoint must answer 401 without a valid token."
             exit 1
           fi
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/frontend/finguard-web/package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: src/frontend/finguard-web/pnpm-lock.yaml
+
+      - name: Build the web app
+        working-directory: src/frontend/finguard-web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Write the production runtime config and the CSP Api origin
+        env:
+          API_URL: ${{ steps.health.outputs.url }}
+          ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          ENTRA_TENANT_SUBDOMAIN: ${{ vars.ENTRA_TENANT_SUBDOMAIN }}
+          ENTRA_API_CLIENT_ID: ${{ vars.ENTRA_API_CLIENT_ID }}
+          ENTRA_WEB_CLIENT_ID: ${{ vars.ENTRA_WEB_CLIENT_ID }}
+        # Identifiers only (D-371). No redirectUri: the SPA uses its page origin, so both hosts work (D-397).
+        run: |
+          jq --null-input \
+            --arg apiBaseUrl "$API_URL" \
+            --arg clientId "$ENTRA_WEB_CLIENT_ID" \
+            --arg authority "https://${ENTRA_TENANT_SUBDOMAIN}.ciamlogin.com/${ENTRA_TENANT_ID}" \
+            --arg apiScope "api://${ENTRA_API_CLIENT_ID}/access_as_user" \
+            '{apiBaseUrl: $apiBaseUrl, auth: {mode: "entra", clientId: $clientId, authority: $authority, apiScope: $apiScope}}' \
+            > "$WEB_DIST/runtime-config.json"
+          rm -f "$WEB_DIST/runtime-config.local.json"
+          sed --in-place "s|__API_ORIGIN__|${API_URL}|" "$WEB_DIST/staticwebapp.config.json"
+          if ! grep --quiet --fixed-strings "connect-src 'self' ${API_URL} " "$WEB_DIST/staticwebapp.config.json"; then
+            echo "::error::The Api origin was not written into the CSP connect-src."
+            exit 1
+          fi
+
+      - name: Read the Static Web Apps deployment token
+        id: swa-token
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+        # Read at run time and masked; never stored as a secret (D-392).
+        run: |
+          token=$(az staticwebapp secrets list --name "$SWA_NAME" --resource-group "$RESOURCE_GROUP" \
+            --query properties.apiKey --output tsv)
+          if [ -z "$token" ]; then echo "::error::The deployment token could not be read."; exit 1; fi
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the web app
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa-token.outputs.token }}
+          action: upload
+          app_location: ${{ env.WEB_DIST }}
+          output_location: ""
+          # The workflow built it with pnpm above.
+          skip_app_build: true
+          skip_api_build: true
+
+      - name: Smoke test the web app, its headers and CORS
+        env:
+          SPA_URL: https://${{ steps.swa.outputs.hostname }}
+          API_URL: ${{ steps.health.outputs.url }}
+          SPA_ORIGINS: ${{ vars.SPA_ORIGINS }}
+        run: |
+          # The upload can take a moment to go live.
+          for attempt in $(seq 1 12); do
+            headers=$(curl --silent --show-error --dump-header - --output /dev/null --max-time 30 "${SPA_URL}/" || true)
+            if echo "$headers" | head -n 1 | grep --quiet ' 200' \
+              && echo "$headers" | grep --ignore-case "^content-security-policy:" | grep --quiet --fixed-strings "$API_URL"; then
+              break
+            fi
+            echo "Attempt ${attempt}: the web app is not live with the new CSP yet."
+            if [ "$attempt" = "12" ]; then echo "::error::${SPA_URL}/ did not answer 200 with the CSP."; exit 1; fi
+            sleep 10
+          done
+
+          # Exactly the expected fields: mode entra and identifiers, nothing else (no secret can hide in it).
+          curl --silent --show-error --fail --max-time 30 "${SPA_URL}/runtime-config.json" | jq --exit-status \
+            '.auth.mode == "entra" and ([paths(scalars) | map(tostring) | join(".")] | sort
+              == ["apiBaseUrl", "auth.apiScope", "auth.authority", "auth.clientId", "auth.mode"])' > /dev/null \
+            || { echo "::error::runtime-config.json is not the expected entra config."; exit 1; }
+
+          preflight() {
+            curl --silent --dump-header - --output /dev/null --max-time 30 --request OPTIONS \
+              --header "Origin: $1" --header 'Access-Control-Request-Method: GET' \
+              --header 'Access-Control-Request-Headers: authorization' "${API_URL}/api/v1/tenancy/me" \
+              | grep --ignore-case '^access-control-allow-origin:' | tr -d '\r' | awk '{ print $2 }'
+          }
+          origin="${SPA_ORIGINS%%,*}"
+          allowed=$(preflight "$origin")
+          denied=$(preflight "https://evil.example")
+          echo "Preflight from ${origin}: '${allowed}'; from https://evil.example: '${denied}'"
+          if [ "$allowed" != "$origin" ] || [ -n "$denied" ]; then
+            echo "::error::CORS must allow exactly the SPA origins."
+            exit 1
+          fi
+          echo "### Web app: ${SPA_URL}" >> "$GITHUB_STEP_SUMMARY"

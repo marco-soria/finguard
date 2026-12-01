@@ -16,7 +16,7 @@ jobs:
   hygiene:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history so the decisions guard can diff against the base branch.
           fetch-depth: 0
@@ -44,7 +44,7 @@ jobs:
       dotnet: ${{ steps.detect.outputs.dotnet }}
       frontend: ${{ steps.detect.outputs.frontend }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: detect
         run: |
           if [ -n "$(git ls-files '*.sln' '*.slnx')" ]; then echo "dotnet=true" >> "$GITHUB_OUTPUT"; else echo "dotnet=false" >> "$GITHUB_OUTPUT"; fi
@@ -55,8 +55,8 @@ jobs:
     if: needs.detect.outputs.dotnet == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       - run: dotnet restore
@@ -72,11 +72,11 @@ jobs:
       run:
         working-directory: src/frontend/finguard-web
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: src/frontend/finguard-web/package.json
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -86,9 +86,19 @@ jobs:
       - run: pnpm run --if-present test
       - run: pnpm run build
 
+  # Workflows and the Static Web Apps template are checked without deploying anything (ADR-0019).
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: actionlint (pinned image)
+        run: docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color # 1.7.12
+      - name: Build the Static Web Apps template
+        run: az bicep build --file infra/static-web-app.bicep --stdout > /dev/null
+
   ci-gate:
     if: always()
-    needs: [hygiene, detect, backend, frontend]
+    needs: [hygiene, detect, backend, frontend, infra]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed or was cancelled
