@@ -203,7 +203,9 @@ Cognitive Services OpenAI User on it. Nothing to configure: no key, no variable.
    then run CD again. (`gpt-5.4-mini` had 0 on this subscription, D-430.)
 2. **Check.** Upload `valid-shares-heavy.csv` with a new cut-off date: within about 30 s the Advisory shows "Context"
    and "Written by an AI model (gpt-5-mini) ...". The step "Check the narrator model is keyless" in CD prints the
-   account name and `disableLocalAuth=true`.
+   account name and `disableLocalAuth=True` (az prints booleans capitalized; the check ignores case, D-431). It fails
+   on `False`, an empty value or no account. Its cases run in CI (`bash scripts/check-model-keyless.test.sh`); to try
+   it by hand: `printf 'foundry-x\tTrue\n' | bash scripts/check-model-keyless.sh` (exit 0).
 3. **No context?** Read the outcome in the workbook (step 13) or in the Api's logs (`Refined advisory <id>: <outcome>`):
    - `ModelError` right after the first deploy: the role assignment can take a few minutes to apply; upload again.
    - `ModelError` that stays, with `401` on the model call in the workbook: set the Api's
