@@ -221,9 +221,10 @@ internal static class NarratorSettings
 {
     public const string ConnectionName = "foundry-narrator";
     public const string DeploymentName = "narrator";
-    // GA, Global Standard in Central US, retirement 2027-09-21 (Microsoft's model retirement schedule, checked 2026-12-01).
-    public const string ModelName = "gpt-5.4-mini";
-    public const string ModelVersion = "2026-03-17";
+    // GA, Global Standard in Central US, retirement 2027-02-06. gpt-5.4-mini has no Global Standard quota on this
+    // subscription; Phase 5 is torn down before the retirement (D-430).
+    public const string ModelName = "gpt-5-mini";
+    public const string ModelVersion = "2025-08-07";
     // Thousands of tokens per minute: the smallest Global Standard capacity, the hard cost cap (D-412).
     public const int Capacity = 10;
     public const int TimeoutSeconds = 30;

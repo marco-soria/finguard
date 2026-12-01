@@ -17,14 +17,14 @@ internal sealed class FoundryNarratorOptions
     /// <summary>Entra scope of the token. Switch to <c>https://ai.azure.com/.default</c> without code if Azure answers 401.</summary>
     public string TokenScope { get; set; } = "https://cognitiveservices.azure.com/.default";
 
-    /// <summary>Reasoning effort sent to the model; <c>low</c> keeps latency down (D-413).</summary>
-    public string ReasoningEffort { get; set; } = "low";
+    /// <summary>Reasoning effort sent to the model; <c>minimal</c> keeps latency down (D-430).</summary>
+    public string ReasoningEffort { get; set; } = "minimal";
 
     /// <summary>The model shown beside the context paragraph ("Written by an AI model (...)"); the deployment name if empty.</summary>
     public string? ModelName { get; set; }
 
-    /// <summary>The values gpt-5.4-mini accepts through the Chat Completions API.</summary>
-    public static readonly IReadOnlyList<string> ReasoningEfforts = ["low", "medium", "high"];
+    /// <summary>The values gpt-5-mini accepts through the Chat Completions API (<c>minimal</c> exists only for the gpt-5 models).</summary>
+    public static readonly IReadOnlyList<string> ReasoningEfforts = ["minimal", "low", "medium", "high"];
 
     /// <summary>Fails the start with a fixed message per setting; never echoes the value.</summary>
     public void Validate()
@@ -43,7 +43,7 @@ internal sealed class FoundryNarratorOptions
 
         if (!string.IsNullOrEmpty(ModelName) && !FoundryConnection.NamePattern().IsMatch(ModelName))
         {
-            throw new InvalidOperationException($"{Section}:ModelName must be a model name such as gpt-5.4-mini.");
+            throw new InvalidOperationException($"{Section}:ModelName must be a model name such as gpt-5-mini.");
         }
     }
 }

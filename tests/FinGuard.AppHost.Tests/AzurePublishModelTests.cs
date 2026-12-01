@@ -105,13 +105,13 @@ public sealed class AzurePublishModelTests : IAsyncLifetime
 
         // D-272, D-412, D-413: deployment "narrator", pinned model, Global Standard, smallest capacity.
         Assert.Equal(
-            ("foundry-narrator", "narrator", "gpt-5.4-mini", "2026-03-17", "GlobalStandard", 10),
+            ("foundry-narrator", "narrator", "gpt-5-mini", "2025-08-07", "GlobalStandard", 10),
             (deployment.Name, deployment.DeploymentName, deployment.ModelName, deployment.ModelVersion, deployment.SkuName, deployment.SkuCapacity));
         // D-414: inference only, no contributor or key-reading role.
         Assert.Equal(["CognitiveServicesOpenAIUser"], roles.Roles.Select(r => r.Name));
         Assert.Contains("ConnectionStrings__foundry-narrator", environment.Keys);
         Assert.Equal("30", environment["Advisory__Narrator__TimeoutSeconds"]);
-        Assert.Equal("gpt-5.4-mini", environment["Advisory__Foundry__ModelName"]);
+        Assert.Equal("gpt-5-mini", environment["Advisory__Foundry__ModelName"]);
         Assert.DoesNotContain(environment.Keys, k => k.Contains("Key", StringComparison.OrdinalIgnoreCase) && k.Contains("Foundry", StringComparison.OrdinalIgnoreCase));
     }
 

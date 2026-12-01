@@ -192,12 +192,17 @@ Each step prints PASS or FAIL. A FAIL in (a) or (b) usually means a GitHub varia
 
 ## 12. AI context in Azure AI Foundry (ADR-0020)
 `aspire deploy` creates an Azure OpenAI account (`foundry-<suffix>`, keys disabled) with the model deployment
-`narrator` (`gpt-5.4-mini` `2026-03-17`, Global Standard, capacity 10) and gives the Api's managed identity the role
+`narrator` (`gpt-5-mini` `2025-08-07`, Global Standard, capacity 10) and gives the Api's managed identity the role
 Cognitive Services OpenAI User on it. Nothing to configure: no key, no variable.
-1. **Quota.** If CD fails on the deployment with a quota error (`InsufficientQuota`): Azure portal, Azure AI Foundry,
-   Quota, Central US, request a small Global Standard quota for `gpt-5.4-mini`, then run CD again.
+1. **Quota.** Before the first deploy, and if CD fails on the deployment with a quota error (`InsufficientQuota`),
+   check the Global Standard quota of the model in the region (`limit` must be at least 10):
+   ```powershell
+   az cognitiveservices usage list --location centralus --query "[?contains(name.value, 'gpt-5-mini')]" --output table
+   ```
+   No quota: Azure portal, Azure AI Foundry, Quota, Central US, request a small Global Standard quota for `gpt-5-mini`,
+   then run CD again. (`gpt-5.4-mini` had 0 on this subscription, D-430.)
 2. **Check.** Upload `valid-shares-heavy.csv` with a new cut-off date: within about 30 s the Advisory shows "Context"
-   and "Written by an AI model (gpt-5.4-mini) ...". The step "Check the narrator model is keyless" in CD prints the
+   and "Written by an AI model (gpt-5-mini) ...". The step "Check the narrator model is keyless" in CD prints the
    account name and `disableLocalAuth=true`.
 3. **No context?** Read the outcome in the workbook (step 13) or in the Api's logs (`Refined advisory <id>: <outcome>`):
    - `ModelError` right after the first deploy: the role assignment can take a few minutes to apply; upload again.
