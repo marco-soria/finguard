@@ -156,11 +156,35 @@ is only known after the first run.
 5. **Custom domain.** Follow the separate guide "Guía DNS: finguard.marcosoria.dev en Cloudflare": a CNAME to the
    default hostname, **DNS only** (grey cloud), then Static Web App, Custom domains, Add, "Custom domain on other DNS".
    Azure issues the certificate; a proxied record breaks validation and renewal.
-6. **Check.** Run A7 to A10 in `docs/testing/manual-smoke.md`.
+6. **Check.** Run A7 to A11 in `docs/testing/manual-smoke.md`.
+
+### Check sign-in in Azure
+`scripts/check-azure-signin.ps1` checks the deployed sign-in without DevTools (D-410). It runs a Playwright spec
+(`src/frontend/finguard-web/e2e-azure/signin.azure.ts`) in a visible Chromium window against
+`https://finguard.marcosoria.dev`, locally only, never in CI. First time on this machine, from
+`src/frontend/finguard-web`: `pnpm exec playwright install chromium`.
+```powershell
+pwsh scripts/check-azure-signin.ps1              # all four steps; you type the email and the code
+pwsh scripts/check-azure-signin.ps1 -ChecksOnly  # (a) and (b) only, headless, no account needed
+```
+1. **(a)** `/runtime-config.json`: no auth value contains whitespace or control characters (only the field name is
+   printed on failure).
+2. **(b)** "Sign in": the authorize request to `*.ciamlogin.com` asks for exactly `api://<guid>/access_as_user` next to
+   `openid profile offline_access`, with no `%0d`, `%0a` or spaces inside it.
+3. **(c)** The window waits up to 5 minutes while you type your email and the one-time code. The script never asks for,
+   reads or stores the code; no trace, screenshot or video is recorded.
+4. **(d)** Back in FinGuard: an error in the redirect prints its `AADSTS` code and description (no tokens). Otherwise
+   the history or onboarding page must load and `GET /api/v1/tenancy/me` must answer `200` or
+   `Tenancy.NotProvisioned`.
+
+Each step prints PASS or FAIL. A FAIL in (a) or (b) usually means a GitHub variable with a trailing newline:
+`docs/runbooks/entra-setup.md`, "Troubleshooting sign-in".
 
 ### If the web app steps fail
-- "The production environment variable SPA_ORIGINS is not set" or "must be exact https origins": fix the variable
-  (step 11.1 or 11.3).
+- "The production environment variable SPA_ORIGINS is not set" or "is not valid": fix the variable (step 11.1 or
+  11.3). The same messages name an `ENTRA_*` variable with a missing value or a bad format (D-408).
+- A warning "has surrounding whitespace or a line break": the deploy used the trimmed value; set the variable again
+  with `gh variable set <NAME> --env production --body "<value>"`.
 - `MissingSubscriptionRegistration` for `Microsoft.Web`: register the provider (step 8).
 - The upload works but sign-in returns `AADSTS50011` (redirect URI mismatch): add the host to `FinGuard Web` (step 11.4).
 - The browser console shows a CSP violation: the fix is a header change in
