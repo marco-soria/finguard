@@ -1,4 +1,4 @@
-import { inject, Injectable, InjectionToken, Provider } from '@angular/core';
+import { DOCUMENT, inject, Injectable, InjectionToken, Provider } from '@angular/core';
 import {
   AccountInfo,
   AuthenticationResult,
@@ -8,6 +8,7 @@ import {
 } from '@azure/msal-browser';
 import { EntraAuthConfig } from '../config/runtime-config';
 import { AuthProvider, AuthSession, AuthUser, isExpired } from './auth-provider';
+import { safeReturnUrl } from './return-url';
 
 /** The MSAL instance; a token so specs can pass a fake. Only this file imports MSAL. */
 export const MSAL_INSTANCE = new InjectionToken<IPublicClientApplication>('MSAL_INSTANCE');
@@ -27,12 +28,17 @@ export const SIGN_IN_FAILED_PROBLEM = 'Sign-in did not complete. Try again.';
 export class EntraAuthProvider extends AuthProvider {
   private readonly msal = inject(MSAL_INSTANCE);
   private readonly config = inject(ENTRA_CONFIG);
+  private readonly document = inject(DOCUMENT);
   private session: AuthSession | null = null;
 
   readonly mode = 'entra' as const;
   readonly users: readonly AuthUser[] = [];
 
-  /** Completes a returning sign-in redirect, or picks up a cached account silently. */
+  /**
+   * Completes a returning sign-in redirect, or picks up a cached account silently. After a redirect, the address bar
+   * becomes the validated return URL (D-390): the router's first navigation, which runs after this initializer, goes
+   * there, and a reload cannot replay the `#code` fragment. MSAL's own navigation back is turned off.
+   */
   override async initialize(): Promise<void> {
     try {
       await this.msal.initialize();
@@ -44,10 +50,14 @@ export class EntraAuthProvider extends AuthProvider {
 
     let result: AuthenticationResult | null;
     try {
-      result = await this.msal.handleRedirectPromise();
+      result = await this.msal.handleRedirectPromise({ navigateToLoginRequestUrl: false });
     } catch {
       this.problem = SIGN_IN_FAILED_PROBLEM;
+      this.replaceUrl('/login');
       return;
+    }
+    if (result !== null) {
+      this.replaceUrl(safeReturnUrl(result.state));
     }
 
     const account =
@@ -59,11 +69,13 @@ export class EntraAuthProvider extends AuthProvider {
     this.session = result?.accessToken ? toSession(result) : await this.silent(account);
   }
 
-  async signIn(): Promise<AuthSession> {
+  async signIn(_user: string, returnUrl: string): Promise<AuthSession> {
     this.problem = null;
     await this.msal.loginRedirect({
       scopes: [this.config.apiScope],
       redirectUri: this.config.redirectUri,
+      // Comes back in the redirect result; validated again there, because the URL is user-controlled.
+      state: safeReturnUrl(returnUrl),
     });
     // The browser is leaving for the Entra sign-in page.
     return new Promise<AuthSession>(() => undefined);
@@ -83,6 +95,11 @@ export class EntraAuthProvider extends AuthProvider {
     const account = this.msal.getActiveAccount();
     this.session = null;
     void this.msal.logoutRedirect({ account, postLogoutRedirectUri: this.config.redirectUri });
+  }
+
+  /** Swaps the address bar for a same-app path without a navigation or a history entry. */
+  private replaceUrl(path: string): void {
+    this.document.defaultView?.history.replaceState(null, '', path);
   }
 
   /** A token from the cache or a hidden refresh; null when the user has to sign in again. */

@@ -58,7 +58,10 @@ describe('EntraAuthProvider', () => {
 
   beforeEach(() => {
     msal = fakeMsal();
+    history.replaceState(null, '', '/login');
   });
+
+  const addressBar = () => `${location.pathname}${location.search}${location.hash}`;
 
   it('offers no development users and reports entra mode', () => {
     const provider = create();
@@ -70,12 +73,58 @@ describe('EntraAuthProvider', () => {
   it('starts the redirect sign-in with the API scope', () => {
     const provider = create();
 
-    void provider.signIn();
+    void provider.signIn('', '/submissions/42');
 
     expect(msal.loginRedirect).toHaveBeenCalledWith({
       scopes: ['api://api-client/access_as_user'],
       redirectUri: 'http://localhost:4200',
+      state: '/submissions/42',
     });
+  });
+
+  it('lets the router decide where a redirect lands, not MSAL', async () => {
+    const provider = create();
+
+    await provider.initialize();
+
+    expect(msal.handleRedirectPromise).toHaveBeenCalledWith({ navigateToLoginRequestUrl: false });
+  });
+
+  it('replaces the #code address with the returnUrl after a redirect', async () => {
+    history.replaceState(null, '', '/#code=abc&state=xyz');
+    msal.handleRedirectPromise.mockResolvedValue({
+      ...result('redirect-token', future()),
+      state: '/submissions/42',
+    });
+    const provider = create();
+
+    await provider.initialize();
+
+    expect(addressBar()).toBe('/submissions/42');
+  });
+
+  it.each([
+    ['no state', undefined],
+    ['an absolute URL', 'https://evil.example/'],
+    ['the login page', '/login'],
+  ])('replaces the #code address with home for %s', async (_case, state) => {
+    history.replaceState(null, '', '/#code=abc');
+    msal.handleRedirectPromise.mockResolvedValue({ ...result('redirect-token', future()), state });
+    const provider = create();
+
+    await provider.initialize();
+
+    expect(addressBar()).toBe('/');
+  });
+
+  it('leaves the address alone when there was no redirect', async () => {
+    history.replaceState(null, '', '/submissions/7');
+    msal.getAllAccounts.mockReturnValue([account]);
+    const provider = create();
+
+    await provider.initialize();
+
+    expect(addressBar()).toBe('/submissions/7');
   });
 
   it('completes a returning redirect into a session', async () => {
@@ -149,11 +198,13 @@ describe('EntraAuthProvider', () => {
 
   it('reports a failed redirect with a fixed sentence', async () => {
     msal.handleRedirectPromise.mockRejectedValue(new Error('user_cancelled: secret detail'));
+    history.replaceState(null, '', '/#error=access_denied');
     const provider = create();
 
     await provider.initialize();
 
     expect(provider.problem).toBe(SIGN_IN_FAILED_PROBLEM);
+    expect(addressBar()).toBe('/login');
   });
 
   it('signs out with a logout redirect back to the app', async () => {

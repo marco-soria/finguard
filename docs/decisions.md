@@ -3,6 +3,32 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-11-30 (session 40: post-login navigation fix after the owner's local Entra check)
+
+Branch `fix/entra-post-login-navigation` (after #43). The owner's local Entra check (runbook Part B) found:
+- The first sign-up, onboarding, upload and evaluation work.
+- A wrong API client id in the local runtime config gave tokens the Api rejected (401, back to `/login`). It was a
+  configuration mistake, now fixed and listed in the runbook's troubleshooting.
+- After a sign-out and a second sign-in, MSAL completed the session, but the app stayed on `/login` and rendered the
+  sign-in page.
+
+### Decisions (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-390 | Post-login navigation is the router's job, never MSAL's. The rules: (1) `/login` never renders for a signed-in session: `guestGuard` sends it to `returnUrl`, or to `/`. (2) `authGuard` adds `returnUrl` (the requested path) when it sends a signed-out user to `/login`. (3) In Entra mode, `loginRedirect` carries the return path in MSAL's `state`, and `handleRedirectPromise({ navigateToLoginRequestUrl: false })` (msal-browser 5.x option) stops MSAL's own navigation. After a redirect result, the app replaces the `#code` address with the return path (`history.replaceState`) before the router's first navigation; after a failed redirect, with `/login`. (4) Every return URL goes through `safeReturnUrl`, which accepts only a same-app relative path: no absolute or protocol-relative URL, no backslash, no other origin, not `/login`. Anything else becomes `/`. The check runs again on the value that comes back from Entra | Owner-reported bug. Dev mode follows rules 1, 2 and 4: the login page navigates to the validated `returnUrl` |
+
+### Results
+- Vitest 245 / 245 (#43: 214): `safeReturnUrl` table, `guestGuard`, `authGuard` returnUrl, login returnUrl,
+  `EntraAuthProvider` state, address replacement and the `navigateToLoginRequestUrl` option, and routes (a signed-in
+  session on `/login` gets the submissions page). `pnpm lint` and `pnpm build` clean (initial 504.4 kB).
+- E2E 18 / 18 twice (#43: 16; + `post-login.e2e.ts`: `/login` while signed in, and returnUrl after sign-in). Run in dev
+  mode with `Entra__TenantId` set to a blank for that session and the owner's local config set aside, then restored.
+
+### Lessons
+- The first sign-in hid the bug: the not-provisioned path routed to `/onboarding` by itself. Test the second sign-in
+  of the same user, not only the first.
+- A functional guard must call `inject()` before its first `await`. The guard spec caught NG0203.
+
 ## Delta 2026-11-30 (session 39: Brief #24 planned and executed, Entra External ID and onboarding)
 
 Branch `feat/entra-sign-in-and-onboarding`. The owner completed runbook B before execution:

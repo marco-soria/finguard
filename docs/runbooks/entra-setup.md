@@ -86,10 +86,23 @@ The web app is not in Azure until Brief #25, so a real sign-in is tried on `http
    Remove-Item src/frontend/finguard-web/public/runtime-config.local.json
    ```
 
-If sign-in returns to the app but every call answers 401, compare the token's `iss` with the metadata issuer (R-62):
-open `https://<subdomain>.ciamlogin.com/<tenant-id>/v2.0/.well-known/openid-configuration`, and check the token's
-`iss` in the browser's developer tools, without pasting the token anywhere online. Also check that `aud` is
-`<api-client-id>` and `scp` contains `access_as_user`.
+### Troubleshooting sign-in
+
+- **Sign-in completes, then every call answers 401 and the app returns to the sign-in page.** The Api rejects the
+  token. Check these first:
+  - `apiScope` in `runtime-config.local.json` must use the API registration's client id, not the web app's. With the
+    wrong id, Entra issues a token for another audience, and the Api answers 401.
+  - The Api's `Entra:ApiClientId` secret must hold the same id.
+
+  Next, compare the token's `iss` with the metadata issuer (R-62). Open
+  `https://<subdomain>.ciamlogin.com/<tenant-id>/v2.0/.well-known/openid-configuration`. Then check the token's
+  `iss` in the browser's developer tools; never paste the token into a website. Also check that `aud` is
+  `<api-client-id>` and that `scp` contains `access_as_user`.
+- **After signing out and in again, the toolbar shows the organization but the page still shows "Sign in".** Fixed
+  by D-390. MSAL had navigated back to `/login`, where the sign-in started, and the sign-in page rendered for a
+  signed-in session. Now `/login` sends a signed-in session to its return URL, or to `/`. After a redirect, the app
+  replaces the `#code=...` address with that path. If you see this again, check that `handleRedirectPromise` still
+  gets `navigateToLoginRequestUrl: false` and that the `/login` route keeps `guestGuard`.
 
 ## Part C: after the merge
 

@@ -43,6 +43,25 @@ describe('app routes', () => {
     expect(heading(harness)).toContain('Upload a portfolio');
   });
 
+  it('never renders /login for a signed-in session: it shows the submissions page', async () => {
+    provider.stored = { accessToken: 't', expiresAt: '2999-01-01T00:00:00Z' };
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/login');
+
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect(heading(harness)).toContain('Upload a portfolio');
+  });
+
+  it('sends a signed-in session on /login to its returnUrl', async () => {
+    provider.stored = { accessToken: 't', expiresAt: '2999-01-01T00:00:00Z' };
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/login?returnUrl=%2Fsubmissions%2Fs-1');
+
+    expect(TestBed.inject(Router).url).toBe('/submissions/s-1');
+  });
+
   it('renders the submission detail page when signed in', async () => {
     provider.stored = { accessToken: 't', expiresAt: '2999-01-01T00:00:00Z' };
     const harness = await RouterTestingHarness.create();
@@ -57,7 +76,7 @@ describe('app routes', () => {
 
     await harness.navigateByUrl('/submissions/s-1');
 
-    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fsubmissions%2Fs-1');
   });
 
   it('redirects an unknown URL to the root URL when signed in', async () => {

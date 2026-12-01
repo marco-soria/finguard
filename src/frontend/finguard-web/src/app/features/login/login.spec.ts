@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { AuthProvider } from '../../core/auth/auth-provider';
 import { AuthService } from '../../core/auth/auth.service';
 import { FakeAuthProvider } from '../../core/auth/fake-auth-provider';
@@ -16,6 +16,12 @@ describe('Login', () => {
       providers: [provideRouter([]), { provide: AuthProvider, useValue: provider }],
     });
   });
+
+  function withReturnUrl(returnUrl: string): void {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: { snapshot: { queryParamMap: convertToParamMap({ returnUrl }) } },
+    });
+  }
 
   function render() {
     const fixture = TestBed.createComponent(Login);
@@ -49,6 +55,30 @@ describe('Login', () => {
     await fixture.whenStable();
 
     expect(TestBed.inject(AuthService).accessToken()).toBe('token-bob');
+    expect(navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('signs in and navigates to a valid returnUrl', async () => {
+    withReturnUrl('/submissions/42');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const signIn = vi.spyOn(provider, 'signIn');
+    const fixture = render();
+
+    button(fixture.nativeElement, 'Bob').click();
+    await fixture.whenStable();
+
+    expect(signIn).toHaveBeenCalledWith('bob', '/submissions/42');
+    expect(navigate).toHaveBeenCalledWith('/submissions/42');
+  });
+
+  it('navigates home when the returnUrl leaves the app', async () => {
+    withReturnUrl('https://evil.example/');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = render();
+
+    button(fixture.nativeElement, 'Alice').click();
+    await fixture.whenStable();
+
     expect(navigate).toHaveBeenCalledWith('/');
   });
 
