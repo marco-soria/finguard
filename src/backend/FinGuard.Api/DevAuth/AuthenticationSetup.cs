@@ -24,6 +24,8 @@ internal static class AuthenticationSetup
 
         if (!string.IsNullOrWhiteSpace(builder.Configuration[AuthorityKey]))
         {
+            RejectWhitespaceOrControlCharacters(AuthorityKey, builder.Configuration[AuthorityKey]);
+            RejectWhitespaceOrControlCharacters(AudienceKey, builder.Configuration[AudienceKey]);
             // The framework binds Authority from Authentication:Schemes:Bearer but not Audience (only ValidAudiences), so it
             // is set here; without one no token could be valid. The issuer comes from the authority's metadata document.
             var audience = builder.Configuration[AudienceKey];
@@ -70,6 +72,18 @@ internal static class AuthenticationSetup
             .SetFallbackPolicy(apiUser);
 
         return builder;
+    }
+
+    /// <summary>
+    /// A pasted trailing CR+LF once reached Entra inside the scope (AADSTS500011); a value like that never matches a
+    /// token, so the Api fails at startup instead. The message names the setting, never the value.
+    /// </summary>
+    private static void RejectWhitespaceOrControlCharacters(string key, string? value)
+    {
+        if (value is not null && value.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+        {
+            throw new InvalidOperationException($"'{key}' must not contain whitespace or control characters.");
+        }
     }
 
     /// <summary>True when the development issuer is active: Development without an external authority.</summary>

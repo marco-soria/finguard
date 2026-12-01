@@ -48,6 +48,19 @@ describe('loadRuntimeConfig', () => {
     expect(fetchFn).not.toHaveBeenCalledWith(RUNTIME_CONFIG_PATH, expect.anything());
   });
 
+  it('never requests the local override in a production build', async () => {
+    const fetchFn = serving({
+      [LOCAL_RUNTIME_CONFIG_PATH]: () => json({ auth: entra }),
+      [RUNTIME_CONFIG_PATH]: () => json({ auth: { mode: 'dev' } }),
+    });
+
+    expect(await loadRuntimeConfig(fetchFn, false)).toEqual({
+      apiBaseUrl: '',
+      auth: { mode: 'dev' },
+    });
+    expect(fetchFn).not.toHaveBeenCalledWith(LOCAL_RUNTIME_CONFIG_PATH, expect.anything());
+  });
+
   it('fails clearly when the committed file is missing', async () => {
     await expect(loadRuntimeConfig(serving({}))).rejects.toThrow(RuntimeConfigError);
   });
@@ -68,7 +81,7 @@ describe('parseRuntimeConfig', () => {
     [{ auth: { mode: 'magic' } }, '"auth.mode"'],
     [{ auth: { ...entra, clientId: ' ' } }, '"auth.clientId" is required'],
     [{ auth: { ...entra, apiScope: undefined } }, '"auth.apiScope" is required'],
-    [{ auth: { ...entra, authority: 'not a url' } }, '"auth.authority" must be an absolute URL'],
+    [{ auth: { ...entra, authority: 'not-a-url' } }, '"auth.authority" must be an absolute URL'],
     [{ auth: { ...entra, redirectUri: 'http://finguard.example' } }, 'must use https'],
     [
       { apiBaseUrl: 'http://api.finguard.example', auth: entra },
@@ -87,6 +100,23 @@ describe('parseRuntimeConfig', () => {
   ])('rejects %j', (value, reason) => {
     expect(() => parseRuntimeConfig(value)).toThrow(reason);
   });
+
+  it.each([
+    ['clientId', `${entra.clientId}\r\n`],
+    ['clientId', ` ${entra.clientId}`],
+    ['authority', `${entra.authority}\n`],
+    ['apiScope', 'api://00000000-0000-4000-8000-0000000000a1\r\n/access_as_user'],
+    ['apiScope', `${entra.apiScope}\t`],
+    ['apiScope', `${entra.apiScope}\u0000`],
+  ])(
+    'rejects auth.%s with whitespace or control characters, naming only the field',
+    (key, value) => {
+      const parse = () => parseRuntimeConfig({ auth: { ...entra, [key]: value } });
+
+      expect(parse).toThrow(`"auth.${key}" must not contain whitespace or control characters.`);
+      expect(parse).not.toThrow(value);
+    },
+  );
 
   it('keeps only the dev mode for a dev config', () => {
     expect(parseRuntimeConfig({ auth: { mode: 'dev', clientId: 'ignored' } })).toEqual({

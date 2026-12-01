@@ -57,6 +57,7 @@ builder.Build().Run();
 // values are identifiers, not secrets: GitHub environment variables in CD, the AppHost secret store locally (D-371).
 static void AddEntraAuthentication(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
 {
+    TrimConfiguration(builder, EntraSettings.TenantIdKey, EntraSettings.TenantSubdomainKey, EntraSettings.ApiClientIdKey);
     var tenantId = builder.AddParameterFromConfiguration("entra-tenant-id", EntraSettings.TenantIdKey);
     var subdomain = builder.AddParameterFromConfiguration("entra-tenant-subdomain", EntraSettings.TenantSubdomainKey);
     var apiClientId = builder.AddParameterFromConfiguration("entra-api-client-id", EntraSettings.ApiClientIdKey);
@@ -96,6 +97,7 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
             infra.GetProvisionableResources().OfType<KeyVaultService>().Single().Name = $"kv-finguard-prod-{AzureNames.Region}");
 
     // The web app's exact origins (D-395): the production environment variable SPA_ORIGINS, comma separated.
+    TrimConfiguration(builder, SpaSettings.OriginsKey);
     var spaOrigins = builder.AddParameterFromConfiguration("spa-origins", SpaSettings.OriginsKey);
 
     api.WithReference(appInsights)
@@ -114,6 +116,19 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
             app.Template.Scale.MinReplicas = 0;
             app.Template.Scale.MaxReplicas = 1;
         });
+}
+
+// Pasted values can carry a trailing CR+LF, which once reached Entra inside the scope (AADSTS500011). CD trims and
+// validates them too (D-408); this is the backstop for every other way of setting them.
+static void TrimConfiguration(IDistributedApplicationBuilder builder, params string[] keys)
+{
+    foreach (var key in keys)
+    {
+        if (builder.Configuration[key] is { } value)
+        {
+            builder.Configuration[key] = value.Trim();
+        }
+    }
 }
 
 // Run mode only: Azure serves the web app from Static Web Apps (ADR-0019); the local model is never deployed (ADR-0015).
