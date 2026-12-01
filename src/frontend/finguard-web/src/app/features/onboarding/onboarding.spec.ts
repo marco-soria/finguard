@@ -1,6 +1,9 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TenancyApi } from '../../core/api/tenancy-api';
+import { AuthProvider } from '../../core/auth/auth-provider';
+import { FakeAuthProvider } from '../../core/auth/fake-auth-provider';
 import { problemDetailsInterceptor } from '../../core/http/problem-details.interceptor';
 import Onboarding, { APP_RELOAD } from './onboarding';
 
@@ -16,6 +19,7 @@ describe('Onboarding', () => {
         provideHttpClient(withInterceptors([problemDetailsInterceptor])),
         provideHttpClientTesting(),
         { provide: APP_RELOAD, useValue: reload },
+        { provide: AuthProvider, useValue: new FakeAuthProvider() },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
@@ -74,6 +78,20 @@ describe('Onboarding', () => {
       expect(reload).toHaveBeenCalledTimes(1);
     },
   );
+
+  it.each([
+    [201, { tenantId: 't', tenantName: 'Acme Pension Fund' }],
+    [409, { title: 'Conflict', status: 409, code: 'Tenancy.AlreadyOnboarded' }],
+  ])('forgets the cached /me before reloading after a %i', async (status, body) => {
+    const clear = vi.spyOn(TestBed.inject(TenancyApi), 'clearCurrentTenant');
+    const { submit } = render();
+
+    await submit('Acme Pension Fund');
+    backend.expectOne('/api/v1/tenancy/onboarding').flush(body, { status, statusText: 'x' });
+
+    expect(clear).toHaveBeenCalledOnce();
+    expect(clear.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0]);
+  });
 
   it('treats 409 Tenancy.AlreadyOnboarded as success', async () => {
     const { submit } = render();

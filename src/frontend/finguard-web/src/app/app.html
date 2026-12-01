@@ -29,6 +29,13 @@
   </mat-toolbar>
 </header>
 <main class="app-main">
+  <!-- Always in the DOM, so screen readers announce the change; overlaid, so nothing shifts when it empties. -->
+  <div class="app-loading" aria-live="polite">
+    @if (navigating()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading…" />
+      <span class="visually-hidden">Loading…</span>
+    }
+  </div>
   <router-outlet />
 </main>
 <app-site-footer />

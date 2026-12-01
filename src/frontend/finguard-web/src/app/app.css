@@ -52,6 +52,22 @@
 }
 
 .app-main {
+  position: relative;
   max-width: 72rem;
   padding: 1.5rem;
+}
+
+/* Overlaid on the top edge of the main area: showing or hiding it never moves the page. */
+.app-loading {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
