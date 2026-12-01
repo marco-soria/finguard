@@ -45,4 +45,11 @@ public sealed class LocalRunModelTests : IAsyncLifetime
         // Local development keeps the development token issuer unless the owner opts in (D-371).
         Assert.DoesNotContain(_model.Resources.OfType<ParameterResource>(), p => p.Name.StartsWith("entra-", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("foundry")]
+    [InlineData("foundry-narrator")]
+    public void FoundryResources_RunMode_AreNotModelled(string name) =>
+        // The Azure model is never provisioned locally: template, or the optional Ollama model (ADR-0020).
+        Assert.DoesNotContain(_model.Resources, r => r.Name == name);
 }
