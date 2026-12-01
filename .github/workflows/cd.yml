@@ -49,21 +49,45 @@ jobs:
           ENTRA_API_CLIENT_ID: ${{ vars.ENTRA_API_CLIENT_ID }}
           ENTRA_WEB_CLIENT_ID: ${{ vars.ENTRA_WEB_CLIENT_ID }}
           SPA_ORIGINS: ${{ vars.SPA_ORIGINS }}
-        # Fails before deploying instead of publishing an Api that cannot start (D-372, D-395). Names only, never
-        # values, except the SPA origins, which are public URLs.
+        # Fails before deploying instead of publishing an Api that cannot start (D-372, D-395). A pasted trailing CR+LF
+        # once reached Entra inside the scope (AADSTS500011): every value is trimmed, validated and exported through
+        # GITHUB_ENV, so later steps use only the clean values (D-408). Messages name the variable, never its value.
         run: |
-          missing=0
+          guid='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+          failed=0
           for name in ENTRA_TENANT_ID ENTRA_TENANT_SUBDOMAIN ENTRA_API_CLIENT_ID ENTRA_WEB_CLIENT_ID SPA_ORIGINS; do
-            if [ -z "${!name}" ]; then echo "::error::The production environment variable ${name} is not set."; missing=1; fi
-          done
-          [ "$missing" = "0" ] || exit 1
-          IFS=',' read -ra origins <<< "$SPA_ORIGINS"
-          for origin in "${origins[@]}"; do
-            if ! [[ "$origin" =~ ^https://[a-z0-9.-]+$ ]]; then
-              echo "::error::SPA_ORIGINS must be exact https origins, comma separated, no spaces or paths: '${origin}'."
-              exit 1
+            raw="${!name}"
+            value="${raw#"${raw%%[![:space:]]*}"}"
+            value="${value%"${value##*[![:space:]]}"}"
+            if [ -z "$value" ]; then
+              echo "::error::The production environment variable ${name} is not set."; failed=1; continue
             fi
+            if [ "$raw" != "$value" ]; then
+              echo "::warning::The production environment variable ${name} has surrounding whitespace or a line break; the deploy uses the trimmed value. Fix it with gh variable set (docs/runbooks/entra-setup.md)."
+            fi
+            case "$name" in
+              ENTRA_TENANT_SUBDOMAIN) pattern='^[a-z0-9-]{1,63}$'; expected='lowercase letters, digits and hyphens, at most 63' ;;
+              SPA_ORIGINS) pattern='^https://[a-z0-9.-]+(,https://[a-z0-9.-]+)*$'; expected='https origins, comma separated, no path, no trailing slash, no spaces' ;;
+              *) pattern="$guid"; expected='a GUID' ;;
+            esac
+            if ! [[ "$value" =~ $pattern ]]; then
+              echo "::error::The production environment variable ${name} is not valid: expected ${expected}."; failed=1; continue
+            fi
+            printf -v "$name" '%s' "$value"
           done
+          [ "$failed" = "0" ] || exit 1
+          # Validated above: no line break can reach GITHUB_ENV.
+          {
+            echo "ENTRA_TENANT_ID=${ENTRA_TENANT_ID}"
+            echo "ENTRA_TENANT_SUBDOMAIN=${ENTRA_TENANT_SUBDOMAIN}"
+            echo "ENTRA_API_CLIENT_ID=${ENTRA_API_CLIENT_ID}"
+            echo "ENTRA_WEB_CLIENT_ID=${ENTRA_WEB_CLIENT_ID}"
+            echo "SPA_ORIGINS=${SPA_ORIGINS}"
+            echo "Entra__TenantId=${ENTRA_TENANT_ID}"
+            echo "Entra__TenantSubdomain=${ENTRA_TENANT_SUBDOMAIN}"
+            echo "Entra__ApiClientId=${ENTRA_API_CLIENT_ID}"
+            echo "Spa__Origins=${SPA_ORIGINS}"
+          } >> "$GITHUB_ENV"
 
       - name: Sign in to Azure (OIDC)
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -96,12 +120,8 @@ jobs:
           Azure__AllowResourceGroupCreation: "false"
           # Reuse the azure/login session instead of probing every credential type.
           Azure__CredentialSource: AzureCli
-          # Entra External ID identifiers (not secrets, D-371): the AppHost's entra-* parameters.
-          Entra__TenantId: ${{ vars.ENTRA_TENANT_ID }}
-          Entra__TenantSubdomain: ${{ vars.ENTRA_TENANT_SUBDOMAIN }}
-          Entra__ApiClientId: ${{ vars.ENTRA_API_CLIENT_ID }}
-          # The web app's exact origins (D-395): the AppHost's spa-origins parameter, the Api's CORS policy.
-          Spa__Origins: ${{ vars.SPA_ORIGINS }}
+        # Entra__TenantId, Entra__TenantSubdomain, Entra__ApiClientId (the AppHost's entra-* parameters, D-371) and
+        # Spa__Origins (spa-origins, the Api's CORS policy, D-395) come trimmed from GITHUB_ENV (D-408).
         run: >-
           aspire deploy
           --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj
@@ -164,11 +184,8 @@ jobs:
       - name: Write the production runtime config and the CSP Api origin
         env:
           API_URL: ${{ steps.health.outputs.url }}
-          ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
-          ENTRA_TENANT_SUBDOMAIN: ${{ vars.ENTRA_TENANT_SUBDOMAIN }}
-          ENTRA_API_CLIENT_ID: ${{ vars.ENTRA_API_CLIENT_ID }}
-          ENTRA_WEB_CLIENT_ID: ${{ vars.ENTRA_WEB_CLIENT_ID }}
-        # Identifiers only (D-371). No redirectUri: the SPA uses its page origin, so both hosts work (D-397).
+        # Identifiers only (D-371), trimmed ENTRA_* from GITHUB_ENV (D-408). No redirectUri: the SPA uses its page
+        # origin, so both hosts work (D-397).
         run: |
           jq --null-input \
             --arg apiBaseUrl "$API_URL" \
@@ -211,7 +228,7 @@ jobs:
         env:
           SPA_URL: https://${{ steps.swa.outputs.hostname }}
           API_URL: ${{ steps.health.outputs.url }}
-          SPA_ORIGINS: ${{ vars.SPA_ORIGINS }}
+        # SPA_ORIGINS comes trimmed from GITHUB_ENV (D-408).
         run: |
           # The upload can take a moment to go live.
           for attempt in $(seq 1 12); do

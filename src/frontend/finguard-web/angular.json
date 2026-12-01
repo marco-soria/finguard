@@ -79,6 +79,7 @@
               "src/**/*.ts",
               "src/**/*.html",
               "e2e/**/*.ts",
+              "e2e-azure/**/*.ts",
               "playwright.config.ts"
             ]
           }

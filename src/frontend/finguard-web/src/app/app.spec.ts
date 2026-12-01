@@ -24,7 +24,7 @@ describe('App', () => {
       providers: [
         provideRouter([]),
         { provide: AuthProvider, useValue: provider },
-        { provide: TenancyApi, useValue: { getCurrentTenant: () => tenant$ } },
+        { provide: TenancyApi, useValue: { currentTenant: () => tenant$ } },
       ],
     });
   });
@@ -100,6 +100,49 @@ describe('App', () => {
     signOutButton(element)?.click();
 
     expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  describe('loading indicator', () => {
+    const loading = (element: HTMLElement) => element.querySelector('main .app-loading')!;
+
+    it('shows an indeterminate progress bar with a polite label while a guard is pending', async () => {
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        { path: 'slow', canActivate: [() => new Subject<boolean>()], children: [] },
+      ]);
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+
+      void router.navigateByUrl('/slow');
+
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(loading(element).querySelector('mat-progress-bar')?.getAttribute('mode')).toBe(
+          'indeterminate',
+        );
+      });
+      expect(loading(element).getAttribute('aria-live')).toBe('polite');
+      expect(loading(element).querySelector('mat-progress-bar')?.getAttribute('aria-label')).toBe(
+        'Loading…',
+      );
+      expect(loading(element).textContent).toContain('Loading…');
+    });
+
+    it('keeps the live region but empties it once the navigation ends', async () => {
+      const router = TestBed.inject(Router);
+      router.resetConfig([{ path: 'fast', children: [] }]);
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+
+      await router.navigateByUrl('/fast');
+      fixture.detectChanges();
+
+      expect(loading(element)).not.toBeNull();
+      expect(loading(element).querySelector('mat-progress-bar')).toBeNull();
+      expect(loading(element).textContent?.trim()).toBe('');
+    });
   });
 
   const themeButton = (fixture: ComponentFixture<App>) =>

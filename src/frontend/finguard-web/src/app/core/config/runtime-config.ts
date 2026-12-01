@@ -1,4 +1,4 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, isDevMode } from '@angular/core';
 
 /** Development token issuer: no Entra values. */
 export interface DevAuthConfig {
@@ -29,7 +29,10 @@ export const RUNTIME_CONFIG = new InjectionToken<RuntimeConfig>('RUNTIME_CONFIG'
 /** The committed file (dev mode). CD writes the production one (D-394). */
 export const RUNTIME_CONFIG_PATH = '/runtime-config.json';
 
-/** Optional, gitignored local override (Entra testing on http://localhost:4200). Wins when present. */
+/**
+ * Optional, gitignored local override (Entra testing on http://localhost:4200). Wins when present. Requested only by
+ * development builds, so production never asks for it (no 404 in the console).
+ */
 export const LOCAL_RUNTIME_CONFIG_PATH = '/runtime-config.local.json';
 
 export class RuntimeConfigError extends Error {
@@ -44,8 +47,9 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 /** Loads the runtime config before bootstrap (D-376): the local override when served, otherwise the committed file. */
 export async function loadRuntimeConfig(
   fetchFn: Fetch = (input, init) => fetch(input, init),
+  devMode: boolean = isDevMode(),
 ): Promise<RuntimeConfig> {
-  const local = await tryFetchJson(fetchFn, LOCAL_RUNTIME_CONFIG_PATH);
+  const local = devMode ? await tryFetchJson(fetchFn, LOCAL_RUNTIME_CONFIG_PATH) : undefined;
   if (local !== undefined) {
     return parseRuntimeConfig(local);
   }
@@ -140,7 +144,11 @@ function requiredText(auth: Record<string, unknown>, key: string): string {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new RuntimeConfigError(`"auth.${key}" is required in entra mode.`);
   }
-  return value.trim();
+  // A pasted trailing CR+LF once reached Entra inside the scope (AADSTS500011). The message names the field only.
+  if (/[\s\p{Cc}]/u.test(value)) {
+    throw new RuntimeConfigError(`"auth.${key}" must not contain whitespace or control characters.`);
+  }
+  return value;
 }
 
 function requiredUrl(auth: Record<string, unknown>, key: string): string {

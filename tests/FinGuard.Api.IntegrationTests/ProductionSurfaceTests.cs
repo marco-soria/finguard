@@ -107,6 +107,22 @@ public sealed class ProductionSurfaceTests(ApiFixture fixture)
         Assert.Contains("Authentication:Schemes:Bearer:Audience", exception.Message, StringComparison.Ordinal);
     }
 
+    // A pasted trailing CR+LF in a GitHub variable once reached Entra (AADSTS500011): fail at startup instead.
+    [Theory]
+    [InlineData("Authentication:Schemes:Bearer:Authority", ProductionApiFactory.TestAuthority + "\r\n")]
+    [InlineData("Authentication:Schemes:Bearer:Authority", " " + ProductionApiFactory.TestAuthority)]
+    [InlineData("Authentication:Schemes:Bearer:Audience", "finguard-api\r\n")]
+    [InlineData("Authentication:Schemes:Bearer:Audience", "finguard-api\t")]
+    [InlineData("Authentication:Schemes:Bearer:Audience", "finguard\u0000api")]
+    public void Startup_ProductionSettingWithWhitespaceOrControlCharacter_ThrowsNamingTheSettingOnly(string key, string value)
+    {
+        using var factory = new ProductionApiFactory(fixture.ConnectionString, builder => builder.UseSetting(key, value));
+
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.Server);
+
+        Assert.Equal($"'{key}' must not contain whitespace or control characters.", exception.Message);
+    }
+
     [Fact]
     public async Task BusinessEndpoint_ProductionGarbageToken_Returns401()
     {

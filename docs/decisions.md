@@ -3,6 +3,37 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-01 (session 42: post-#25 fixes, Azure sign-in hardening)
+
+Branch `fix/azure-signin-hardening` (after #45). The owner's end-to-end check in Azure passes (sign-up, onboarding,
+upload, evaluation, advisory). The earlier failure: `ENTRA_API_CLIENT_ID` ended in CR+LF from copy-paste, so Entra
+answered `AADSTS500011` for the scope `api://<id>\r\n/access_as_user`.
+
+### Decisions and approved deviations (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-408 | Deploy identifiers are trimmed and validated in CD and at startup. CD's variable check trims surrounding whitespace from `ENTRA_TENANT_ID`, `ENTRA_TENANT_SUBDOMAIN`, `ENTRA_API_CLIENT_ID`, `ENTRA_WEB_CLIENT_ID` and `SPA_ORIGINS`, warns (`::warning::`, name only) when a value changed, validates formats (GUID for the ids, `^[a-z0-9-]{1,63}$` for the subdomain, comma-separated `https` origins with no path, no trailing slash and no spaces) and exports the clean values through `GITHUB_ENV`, also as `Entra__*` and `Spa__Origins` for `aspire deploy`. Later steps no longer read `vars.*` for these. Messages name the variable, never the value (the old SPA_ORIGINS message printed it). The AppHost trims the Entra keys and `Spa:Origins` before its parameters read them. The Api fails at startup when `Authentication:Schemes:Bearer:Authority` or `Audience` contains whitespace or control characters; the SPA's runtime config rejects such `clientId`, `authority` and `apiScope` values (startup error page) instead of trimming them | Owner brief. Approved deviation: the Api checks are tested in `ProductionSurfaceTests` (startup through `WebApplicationFactory`, like the existing missing-authority and missing-audience tests), not in the unit test project, which does not reference the Api |
+| D-409 | The provisioning state is resolved before protected routes render. `provisionedGuard` (`authGuard`, then `GET /api/v1/tenancy/me`) guards `''` and `submissions/:id`; `Tenancy.NotProvisioned` returns a UrlTree to `/onboarding`, any other error lets the page through to show its own error. `TenancyApi.currentTenant()` caches `/me` per session (keyed by the session object, so a sign-out, another account or a silent renewal fetches again); `NotProvisioned` is cached, other errors are not. The toolbar uses the same cache. Onboarding clears it before reloading (success and 409 `AlreadyOnboarded`). While a navigation resolves, an indeterminate Material progress bar ("Loading…", in an `aria-live="polite"` region overlaid on the top of the main area, so nothing shifts) replaces the empty main. `/onboarding` keeps `authGuard`; `guestGuard` and `safeReturnUrl` are unchanged (D-390) | Owner approval with two changes: cache invalidation on onboarding and sign-out, and the loading bar. The live region has no `role="status"`: an always-present status region made the upload form's `getByRole('status')` ambiguous. The E2E holds `/me` back with `page.route` to simulate the Azure cold start; without that, the flash does not reproduce locally and the test passed without the fix |
+| D-410 | Owner-assisted Azure sign-in check: `scripts/check-azure-signin.ps1` runs `e2e-azure/signin.azure.ts` (own Playwright config, headed, no trace/screenshot/video, never in CI). It checks (a) `/runtime-config.json` values, (b) the authorize request's scope, (c) waits up to 5 minutes for the owner's email and one-time code without reading them, (d) prints the AADSTS code of a redirect error or checks the landing page and `/me`. `-ChecksOnly` runs (a) and (b) headless | (b) accepts `openid profile offline_access` next to exactly one `api://<guid>/access_as_user`: MSAL adds the OpenID Connect scopes to every sign-in. `/me` passes with `200` or `Tenancy.NotProvisioned` (the Api answers 403 for it, not 404) |
+| D-411 | `runtime-config.local.json` is requested only by development builds (`isDevMode()`), so production never asks for it (no 404 in the console). CD keeps deleting the file from the build output | Vitest |
+
+### Preflight facts (2026-12-01)
+- Pinned packages unchanged: `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` has no stable 17.x (17.0.0-preview.1
+  only); `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 still needs Microsoft.Extensions.AI 11.
+
+### Results
+- Backend `dotnet test`: 761 / 761 (baseline 755): five startup cases for the Api settings, one AppHost case (CR+LF
+  trimmed in publish mode; it fails without the trim). `dotnet format --verify-no-changes` clean, build 0 warnings.
+- Vitest 289 / 289 (baseline 272 plus the new cases): runtime config (control characters, production build skips the
+  local file), routes (no history render for an unprovisioned user, one `/me` per session, a new `/me` after sign-out
+  and after onboarding), onboarding cache clear before reload, loading bar. `pnpm lint` and `pnpm build` clean.
+- E2E 18 / 18 twice in dev mode (the owner's local config set aside for the session, then restored). The Carol flow
+  fails with the old `authGuard` and passes with `provisionedGuard`.
+- `actionlint` 1.7.12 (pinned image) clean. The CD variable check was run locally with a CR+LF value (warning, clean
+  export) and with bad formats (errors naming only the variable).
+- `check-azure-signin.ps1 -ChecksOnly` against `https://finguard.marcosoria.dev`: (a) PASS, (b) PASS. Steps (c) and
+  (d) need the owner (A11 in `docs/testing/manual-smoke.md`). Nothing deployed; no GitHub variable changed.
+
 ## Delta 2026-11-30 (session 41: Brief #25 planned and executed, the web app on Static Web Apps)
 
 Branch `feat/spa-on-static-web-apps` (after #44). ADR-0019.

@@ -104,6 +104,21 @@ The web app is not in Azure until Brief #25, so a real sign-in is tried on `http
   signed-in session. Now `/login` sends a signed-in session to its return URL, or to `/`. After a redirect, the app
   replaces the `#code=...` address with that path. If you see this again, check that `handleRedirectPromise` still
   gets `navigateToLoginRequestUrl: false` and that the `/login` route keeps `guestGuard`.
+- **`AADSTS500011` after "Sign in", and the authorize URL's `scope` contains `%0d%0a`.** A GitHub variable has a
+  trailing newline, usually from copy-paste; Entra then looks for the resource `api://<id>\r\n`. Set the variable
+  again with an explicit value, then run CD:
+  ```powershell
+  gh variable set ENTRA_API_CLIENT_ID --env production --body "<api-client-id>"
+  ```
+  Since D-408 CD trims every Entra variable and `SPA_ORIGINS`, warns with the variable's name when a value had
+  surrounding whitespace, and fails on a bad format. The Api and the web app refuse such values at startup. To check
+  the deployed app without DevTools, run `pwsh scripts/check-azure-signin.ps1` (`docs/runbooks/azure-setup.md`,
+  "Check sign-in in Azure").
+- **A new user briefly sees the submission history before landing on onboarding.** Fixed by D-409: `provisionedGuard`
+  asks `GET /api/v1/tenancy/me` (once per session) before the history or detail page renders and sends a user without
+  an organization to `/onboarding`. A progress bar shows while it waits; in Azure the first call can take several
+  seconds (scale to zero). If the flash comes back, check that `''` and `submissions/:id` keep `provisionedGuard` and
+  that onboarding clears the cached `/me` before reloading.
 
 ## Part C: after the merge
 

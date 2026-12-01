@@ -85,11 +85,11 @@ export default class Onboarding {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => this.reload(),
+        next: () => this.done(),
         error: (error: unknown) => {
           // Already onboarded (a double submit or another tab): the organization exists, so this is success.
           if (error instanceof ApiError && error.code === ALREADY_ONBOARDED) {
-            this.reload();
+            this.done();
           } else if (error instanceof ApiError && error.code === CAPACITY_REACHED) {
             this.error.set(CAPACITY_MESSAGE);
           } else {
@@ -97,5 +97,11 @@ export default class Onboarding {
           }
         },
       });
+  }
+
+  /** The cached `/me` still says NotProvisioned: forget it, or `provisionedGuard` would send the user back here. */
+  private done(): void {
+    this.tenancy.clearCurrentTenant();
+    this.reload();
   }
 }
