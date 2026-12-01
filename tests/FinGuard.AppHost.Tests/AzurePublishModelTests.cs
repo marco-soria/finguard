@@ -71,6 +71,16 @@ public sealed class AzurePublishModelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Api_PublishMode_ReadsCorsOriginsFromTheSpaOriginsParameter()
+    {
+        var environment = await PublishEnvironmentAsync();
+
+        // D-395: exact origins from the production environment variable SPA_ORIGINS, never literals.
+        Assert.Equal("{spa-origins.value}", environment["Cors__AllowedOrigins"]);
+        Assert.Single(_model.Resources.OfType<ParameterResource>(), p => p.Name == "spa-origins");
+    }
+
+    [Fact]
     public void Api_PublishMode_ScalesFromZeroToOneReplica()
     {
         var containerApp = new ContainerApp("api");

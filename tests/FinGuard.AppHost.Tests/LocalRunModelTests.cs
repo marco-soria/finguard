@@ -33,6 +33,13 @@ public sealed class LocalRunModelTests : IAsyncLifetime
     }
 
     [Fact]
+    public void SpaOriginsParameter_RunMode_IsNotModelled()
+    {
+        // Locally the web app reaches the Api through its proxy (same origin): no CORS origins needed.
+        Assert.DoesNotContain(_model.Resources.OfType<ParameterResource>(), p => p.Name == "spa-origins");
+    }
+
+    [Fact]
     public void EntraParameters_RunModeWithoutTenantId_AreNotModelled()
     {
         // Local development keeps the development token issuer unless the owner opts in (D-371).

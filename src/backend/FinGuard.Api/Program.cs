@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using FinGuard.Advisory;
 using FinGuard.Api.ApiDocs;
+using FinGuard.Api.Cors;
 using FinGuard.Api.DevAuth;
 using FinGuard.Api.Errors;
 using FinGuard.Api.Messaging;
@@ -29,6 +30,7 @@ builder.AddFinGuardMessaging();
 builder.AddFinGuardApiDocs();
 builder.AddFinGuardRateLimiting();
 builder.AddFinGuardForwardedHeaders();
+builder.AddFinGuardCors();
 
 Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
 
@@ -48,6 +50,8 @@ if (app.Environment.IsDevelopment())
     await app.Services.SeedDevelopmentTenantsAsync(app.Lifetime.ApplicationStopping);
 }
 
+// Before authentication and rate limiting: preflights need no token, and a 429 keeps its CORS headers (D-395).
+app.UseFinGuardCors();
 app.UseAuthentication();
 app.UseTenancy();
 // After tenancy so the tenant is known; before authorization so anonymous floods are counted before the 401 (D-313).

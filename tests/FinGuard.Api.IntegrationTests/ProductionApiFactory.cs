@@ -9,6 +9,7 @@ internal sealed class ProductionApiFactory(string connectionString, Action<IWebH
     : WebApplicationFactory<Program>
 {
     public const string TestAuthority = "https://login.invalid/finguard-tests";
+    public const string SpaOrigin = "https://finguard.example";
 
     /// <summary>Creates an empty database in the shared container and returns its connection string.</summary>
     public static async Task<string> CreateDatabaseAsync(string serverConnectionString, CancellationToken cancellationToken)
@@ -33,6 +34,7 @@ internal sealed class ProductionApiFactory(string connectionString, Action<IWebH
         // Never contacted: the requests carry no token, so no metadata is fetched.
         builder.UseSetting("Authentication:Schemes:Bearer:Authority", TestAuthority);
         builder.UseSetting("Authentication:Schemes:Bearer:Audience", "finguard-api");
+        builder.UseSetting("Cors:AllowedOrigins", $"{SpaOrigin},https://finguard-default.azurestaticapps.net");
         configure?.Invoke(builder);
     }
 }
