@@ -3,6 +3,24 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-01 (session 44: narrator model quota fix after the first Brief #26 CD run)
+
+Branch `fix/narrator-model-quota` (after #47). The first CD run failed at the model deployment: on this subscription
+`gpt-5.4-mini` has 0 Global Standard quota in Central US and `gpt-5-mini` has 500 (the owner's
+`az cognitiveservices usage list --location centralus`).
+
+### Decisions (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-430 | Amends D-413: the narrator deployment is `gpt-5-mini` `2025-08-07` (GA, retires 2027-02-06), Global Standard, capacity 10, auto-upgrade off, because `gpt-5.4-mini` has no quota on this subscription. The six-month retirement rule does not apply: Phase 5 is torn down in Brief #27. The advisory label reads `gpt-5-mini`. Reasoning effort default `minimal` (gpt-5-mini supports it), still validated by options (`minimal`, `low`, `medium`, `high`). The Aspire resource stays `foundry-narrator`, so the Api still tells Foundry from the local Ollama `narrator` connection (D-422); the Azure deployment is named `narrator` | Owner decision. ADR-0020 and runbook step 12.1 (quota check command) updated |
+
+### Results
+- Backend `dotnet test -c Release`: 804 / 804 (800 plus four accepted reasoning efforts) on three runs; the first run had one failure that did not recur and was not captured by name (watch for a flaky test). `dotnet format --verify-no-changes` clean, build 0 warnings.
+- No frontend change. Nothing deployed; no `az`, CD or `aspire deploy` run.
+
+### Next step
+Owner: run CD again (`min_replicas` `0`), then Brief #26 Appendix B steps 3 to 5.
+
 ## Delta 2026-12-01 (session 43: Brief #26 planned and executed, AI context from Azure AI Foundry, telemetry)
 
 Branch `feat/foundry-narrator-and-telemetry` (after #46). ADR-0020.

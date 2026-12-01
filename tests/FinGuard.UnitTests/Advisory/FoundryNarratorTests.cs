@@ -101,20 +101,28 @@ public sealed class FoundryNarratorTests
     }
 
     [Fact]
-    public void Validate_Defaults_PassWithLowEffortAndTheCognitiveServicesScope()
+    public void Validate_Defaults_PassWithMinimalEffortAndTheCognitiveServicesScope()
     {
         var options = new FoundryNarratorOptions();
 
         options.Validate();
 
-        Assert.Equal(("https://cognitiveservices.azure.com/.default", "low"), (options.TokenScope, options.ReasoningEffort));
+        Assert.Equal(("https://cognitiveservices.azure.com/.default", "minimal"), (options.TokenScope, options.ReasoningEffort));
     }
+
+    [Theory]
+    [InlineData("minimal")]
+    [InlineData("low")]
+    [InlineData("medium")]
+    [InlineData("high")]
+    public void Validate_EffortGpt5MiniAccepts_Passes(string effort) =>
+        new FoundryNarratorOptions { ReasoningEffort = effort, ModelName = "gpt-5-mini" }.Validate();
 
     [Theory]
     [InlineData("http://ai.azure.com/.default", "low", null)]
     [InlineData("https://ai.azure.com/", "low", null)]
     [InlineData("ai.azure.com/.default", "low", null)]
-    [InlineData("https://ai.azure.com/.default", "minimal", null)]
+    [InlineData("https://ai.azure.com/.default", "none", null)]
     [InlineData("https://ai.azure.com/.default", "LOW", null)]
     [InlineData("https://ai.azure.com/.default", "low", "gpt 5")]
     public void Validate_InvalidSetting_FailsTheStart(string scope, string effort, string? modelName)
@@ -128,18 +136,18 @@ public sealed class FoundryNarratorTests
     public async Task Create_Call_SendsABearerTokenToTheV1EndpointWithReasoningEffortAndNoTemperature()
     {
         var handler = new RecordingHandler(HttpStatusCode.OK, CompletionJson("Model text."));
-        var narrator = Narrator(handler, new FoundryNarratorOptions { ModelName = "gpt-5.4-mini" });
+        var narrator = Narrator(handler, new FoundryNarratorOptions { ModelName = "gpt-5-mini" });
 
         var text = await narrator.NarrateAsync(Facts, _ct);
 
-        Assert.Equal(("Model text.", "gpt-5.4-mini"), (text, narrator.ModelId));
+        Assert.Equal(("Model text.", "gpt-5-mini"), (text, narrator.ModelId));
         var request = Assert.Single(handler.Requests);
         Assert.Equal(new Uri("https://example.openai.azure.com/openai/v1/chat/completions"), request.Uri);
         Assert.Equal("Bearer fake-token", request.Authorization);
         Assert.Null(request.ApiKey);
         using var body = JsonDocument.Parse(request.Body);
         Assert.Equal("narrator", body.RootElement.GetProperty("model").GetString());
-        Assert.Equal("low", body.RootElement.GetProperty("reasoning_effort").GetString());
+        Assert.Equal("minimal", body.RootElement.GetProperty("reasoning_effort").GetString());
         Assert.False(body.RootElement.TryGetProperty("temperature", out _));
     }
 
@@ -198,7 +206,7 @@ public sealed class FoundryNarratorTests
         id = "chatcmpl-1",
         @object = "chat.completion",
         created = 1,
-        model = "gpt-5.4-mini-2026-03-17",
+        model = "gpt-5-mini-2025-08-07",
         choices = new[]
         {
             new { index = 0, finish_reason = "stop", message = new { role = "assistant", content = text } },

@@ -19,15 +19,20 @@ Facts checked on 2026-12-01:
 - Microsoft's model retirement schedule (https://learn.microsoft.com/azure/foundry/openai/concepts/model-retirement-schedule,
   updated 2026-11-24): `gpt-5.4-mini` `2026-03-17` is GA, retires 2027-09-21, and is offered as Global Standard in
   Central US. `gpt-4.1-mini` is Deprecated (no new deployments).
+- On this subscription `gpt-5.4-mini` has 0 Global Standard quota in Central US and `gpt-5-mini` has 500
+  (`az cognitiveservices usage list --location centralus`, owner, after the first CD failed). `gpt-5-mini` `2025-08-07`
+  is GA and retires 2027-02-06.
 
 ## Decision
 1. **Provisioning (D-412).** The AppHost models the model in publish mode with the stable Azure OpenAI hosting
    integration: `AddAzureOpenAI("foundry")` and the deployment `narrator` (resource `foundry-narrator`). Aspire emits
    the account (kind `OpenAI`, S0, `disableLocalAuth: true`, name `foundry-<uniqueString>`), the deployment and the
    role assignment in the same `aspire deploy`; no hand-written Bicep, no extra CD step. Run mode never models it.
-2. **Model (D-413).** `gpt-5.4-mini` version `2026-03-17`, Global Standard, capacity 10 (thousand tokens per minute,
-   the smallest), `versionUpgradeOption: NoAutoUpgrade`, default content filter. Reasoning effort `low` (option
-   `Advisory:Foundry:ReasoningEffort`); `minimal` exists only for the original gpt-5 models. Reasoning models do not
+2. **Model (D-413, amended by D-430).** `gpt-5-mini` version `2025-08-07`, Global Standard, capacity 10 (thousand
+   tokens per minute, the smallest), `versionUpgradeOption: NoAutoUpgrade`, default content filter. `gpt-5.4-mini`
+   (D-413's choice) has no quota on this subscription; the six-month retirement rule does not apply because Phase 5 is
+   torn down in Brief #27, before 2027-02-06. Reasoning effort `minimal` (option `Advisory:Foundry:ReasoningEffort`,
+   one of `minimal`, `low`, `medium`, `high`); `minimal` exists only for the original gpt-5 models. Reasoning models do not
    accept a temperature, so the Foundry pipeline clears it; the agent's options stay the same for every provider.
 3. **Keyless access (D-414).** The Api's user-assigned managed identity gets **Cognitive Services OpenAI User** on the
    account, its only role there. The client is the `OpenAI` SDK (2.14.0) on the Azure OpenAI v1 endpoint
@@ -45,7 +50,7 @@ Facts checked on 2026-12-01:
    Wolverine outbox to the refinement handler (integration test). A workbook `finguard-demo` (`infra/workbook.bicep`)
    shows requests, latency, one upload end to end, refinement outcomes, model calls with 429s and cold starts.
 7. **Advisory label.** The SDK reports the deployment name; `Advisory:Foundry:ModelName` (set by the AppHost to the
-   pinned model) is what the advisory shows: "Written by an AI model (gpt-5.4-mini)".
+   pinned model) is what the advisory shows: "Written by an AI model (gpt-5-mini)".
 
 ## Consequences
 - The deployed demo shows the AI context; the model's capacity is the hard cost cap, with the upload rate limits,
