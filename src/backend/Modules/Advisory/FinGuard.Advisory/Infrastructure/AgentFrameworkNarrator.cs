@@ -46,5 +46,9 @@ public sealed class AgentFrameworkNarrator : IAdvisoryNarrator
         {
             throw new TimeoutException("The narrator model did not answer in time.");
         }
+        catch (Exception exception) when (FoundryChatClient.IsRateLimited(exception))
+        {
+            throw new NarratorRateLimitedException("The narrator model refused the call: rate or quota limit.", exception);
+        }
     }
 }
