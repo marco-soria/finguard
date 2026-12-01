@@ -65,9 +65,8 @@ If the API ever gets a directly reachable address, list the proxy's network in `
 ### Phase 5 and Phase 6 checks
 - Container Apps: confirm the API has internal or ingress-only exposure, that ingress appends `X-Forwarded-For` and
   sends `X-Forwarded-Proto`, and that the logged scheme is `https`. Repeat for Traefik in Phase 6.
-- CORS: today the SPA reaches the API through the dev proxy (same origin), so it can read `Retry-After`. If the SPA is
-  served from another origin, the API must add `WithExposedHeaders("Retry-After")` to its CORS policy, or the SPA falls
-  back to "Try again in a moment."
+- ~~CORS: if the SPA is served from another origin, the API must expose `Retry-After`.~~ Done in ADR-0019 (D-395): the
+  `Spa` policy exposes it and runs before the rate limiter, so a 429 keeps its CORS headers.
 - Revisit the defaults with real traffic; keep `RateLimiting` values in configuration, not code.
 
 ## Alternatives rejected

@@ -88,7 +88,7 @@ move is met (`AGENTS.md`, Stack) and reports it; nobody upgrades them without ap
 | --- | --- | --- | --- |
 | `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` | 13.6.5 | No stable 17.x (R-45) | A stable 17.x is on NuGet |
 | `Aspire.Hosting.EntityFrameworkCore` | not used | Migration bundles are preview only; the Api migrates at startup instead (D-352) | A stable 17.x exists and the four-context setup fits |
-| `CommunityToolkit.Aspire.OllamaSharp` | 13.6.1 | 17.0.0 needs `Microsoft.Extensions.AI` 11.x, which pulls .NET 11 abstractions into net10.0 (R-51, D-290) | A version needs only 10.x abstractions, or the solution moves to .NET 11 |
+| `CommunityToolkit.Aspire.OllamaSharp` | 13.6.1 | 17.0.0 is verified (D-290, D-367): it needs `Microsoft.Extensions.AI` 11.x, which pulls .NET 11 abstractions into net10.0 (R-51). Preflights report "unchanged" without re-checking 17.0.0 | A version newer than 17.0.0 needs only 10.x abstractions, or the solution moves to .NET 11 |
 
 ## Regenerate the favicon set
 `src/frontend/finguard-web/public/favicon.svg` is the master of the FG mark (D-333). After changing it, rebuild the ICO

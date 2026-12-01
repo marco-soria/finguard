@@ -44,9 +44,10 @@ transcripts. This runbook uses placeholders only: `<tenant-id>`, `<subdomain>`, 
    | `ENTRA_TENANT_ID` | `<tenant-id>` |
    | `ENTRA_TENANT_SUBDOMAIN` | `<subdomain>` |
    | `ENTRA_API_CLIENT_ID` | `<api-client-id>` |
-   | `ENTRA_WEB_CLIENT_ID` | `<web-client-id>` (used by #25) |
+   | `ENTRA_WEB_CLIENT_ID` | `<web-client-id>` (the web app's runtime config, D-394) |
 
-   The CD stops before deploying when one of the first three is missing.
+   The CD stops before deploying when one of them is missing. The web app's redirect URIs in Azure are added in
+   `docs/runbooks/azure-setup.md`, step 11.
 
 ## Part B: check Entra sign-in locally
 

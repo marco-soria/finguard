@@ -15,8 +15,8 @@ alwaysApply: false
 - UI text and error messages are in English.
 - No business rules in the frontend. Status, utilization and rebalance numbers come from the API as-is.
 - All HTTP goes through typed API services in `core/api/`. Two interceptors, in this order (D-80): `authInterceptor`
-  (bearer token on same-origin `/api/` only, 401 signs out, `Tenancy.NotProvisioned` routes to `/onboarding`), then
-  `problemDetailsInterceptor` (typed `ApiError`).
+  (bearer token only on calls under the Api origin's `/api/`, relative in dev (D-394); 401 signs out;
+  `Tenancy.NotProvisioned` routes to `/onboarding`), then `problemDetailsInterceptor` (typed `ApiError`).
 - Show `title` and `detail` for 4xx through `errorMessage`; never show server text for 5xx (D-142). A 429 shows the
   `Retry-After` delay instead and is never retried automatically (D-318). Error codes are
   never visible text; use them only as data (for example `data-code`).
@@ -42,7 +42,10 @@ alwaysApply: false
   `HttpClient` (D-102). `ApiError` extends `Error`, so a resource's `error()` is the `ApiError` itself. Exception:
   a paged list whose "Load more" appends pages reads with `HttpClient` through the API service, subscribed in the
   component with `switchMap` and `takeUntilDestroyed` (D-309).
-- API paths start from `API_BASE` (`core/api/api-base.ts`, `/api/v1`, D-302); never hard-code `/api/`.
+- API URLs come only from the `API_BASE` token (`core/api/api-base.ts`): the runtime config's `apiBaseUrl` origin plus
+  `/api/v1` (D-302, D-394). Never hard-code `/api/` or an Api host.
+- Security headers and the SPA fallback live in `public/staticwebapp.config.json` (D-396). No inline scripts or event
+  handlers, no `eval`, no third-party origins: the CSP blocks them in Azure.
 - Calendar dates (`cutOffDate`) stay `yyyy-MM-dd` strings: never `Date` or `DatePipe` (one-day shift west of UTC).
   Timestamps (`receivedAt`) render in local time with `DatePipe` (D-103).
 - Client-side file checks (extension, empty, size) are UX only; the API is authoritative (D-104).
