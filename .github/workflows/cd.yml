@@ -1,11 +1,20 @@
 name: CD
 
-# Manual deploy to Azure (ADR-0017, D-349): the AppHost is the source of the Api's infrastructure; the web app's Static
-# Web App comes from infra/static-web-app.bicep, which Aspire cannot model (ADR-0019, D-391). No deploy on push.
+# Manual deploy to Azure (ADR-0017, D-349): the AppHost is the source of the Api's infrastructure, the narrator model
+# included (ADR-0020); the web app's Static Web App comes from infra/static-web-app.bicep, which Aspire cannot model
+# (ADR-0019, D-391), and the demo workbook from infra/workbook.bicep (D-416). No deploy on push.
 # Setup: docs/runbooks/azure-setup.md. Values come from the `production` environment's variables (identifiers, not
 # secrets); there is no client secret: azure/login exchanges a GitHub OIDC token (workload identity federation).
 on:
   workflow_dispatch:
+    inputs:
+      min_replicas:
+        # Recording mode (D-417): 1 keeps one warm Api replica (no cold start on camera, billed while it runs); deploy
+        # again with 0 afterwards to scale to zero.
+        description: Minimum Api replicas (0 scales to zero; 1 for recording)
+        type: choice
+        options: ["0", "1"]
+        default: "0"
 
 permissions:
   contents: read
@@ -120,6 +129,8 @@ jobs:
           Azure__AllowResourceGroupCreation: "false"
           # Reuse the azure/login session instead of probing every credential type.
           Azure__CredentialSource: AzureCli
+          # The AppHost accepts only 0 or 1 (D-417).
+          Deploy__MinReplicas: ${{ inputs.min_replicas }}
         # Entra__TenantId, Entra__TenantSubdomain, Entra__ApiClientId (the AppHost's entra-* parameters, D-371) and
         # Spa__Origins (spa-origins, the Api's CORS policy, D-395) come trimmed from GITHUB_ENV (D-408).
         run: >-
@@ -151,6 +162,33 @@ jobs:
           done
           echo "::error::/health did not answer 200 within five minutes."
           exit 1
+
+      - name: Deploy the demo workbook
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          LOCATION: ${{ vars.AZURE_LOCATION }}
+        # After aspire deploy, which creates Application Insights (CAF name in step with AzureNames.Region). Idempotent:
+        # the workbook has a stable name (D-416).
+        run: |
+          az deployment group create --resource-group "$RESOURCE_GROUP" --name workbook \
+            --template-file infra/workbook.bicep \
+            --parameters appInsightsName=appi-finguard-prod-cus location="$LOCATION" --output none
+          echo "### Workbook: finguard-demo (Application Insights appi-finguard-prod-cus, Workbooks)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the narrator model is keyless
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+        # The Azure OpenAI account Aspire created (ADR-0020, D-414): local (key) auth must stay disabled. Prints names only.
+        run: |
+          accounts=$(az cognitiveservices account list --resource-group "$RESOURCE_GROUP" \
+            --query "[?tags.\"aspire-resource-name\"=='foundry'].{name:name, keyless:properties.disableLocalAuth}" --output tsv)
+          if [ -z "$accounts" ]; then echo "::error::The narrator model account was not found."; exit 1; fi
+          # A here-string, not a pipe: exit must end the step, not a subshell.
+          while IFS=$'\t' read -r name keyless; do
+            echo "Narrator model account: ${name}; disableLocalAuth=${keyless}"
+            if [ "$keyless" != "true" ]; then echo "::error::${name} allows key authentication."; exit 1; fi
+          done <<< "$accounts"
+          echo "### Narrator model: deployment narrator (keyless)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Smoke test 401 without a valid token
         env:

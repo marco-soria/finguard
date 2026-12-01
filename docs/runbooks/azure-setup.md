@@ -190,6 +190,31 @@ Each step prints PASS or FAIL. A FAIL in (a) or (b) usually means a GitHub varia
 - The browser console shows a CSP violation: the fix is a header change in
   `src/frontend/finguard-web/public/staticwebapp.config.json` (R-64), through a PR.
 
+## 12. AI context in Azure AI Foundry (ADR-0020)
+`aspire deploy` creates an Azure OpenAI account (`foundry-<suffix>`, keys disabled) with the model deployment
+`narrator` (`gpt-5.4-mini` `2026-03-17`, Global Standard, capacity 10) and gives the Api's managed identity the role
+Cognitive Services OpenAI User on it. Nothing to configure: no key, no variable.
+1. **Quota.** If CD fails on the deployment with a quota error (`InsufficientQuota`): Azure portal, Azure AI Foundry,
+   Quota, Central US, request a small Global Standard quota for `gpt-5.4-mini`, then run CD again.
+2. **Check.** Upload `valid-shares-heavy.csv` with a new cut-off date: within about 30 s the Advisory shows "Context"
+   and "Written by an AI model (gpt-5.4-mini) ...". The step "Check the narrator model is keyless" in CD prints the
+   account name and `disableLocalAuth=true`.
+3. **No context?** Read the outcome in the workbook (step 13) or in the Api's logs (`Refined advisory <id>: <outcome>`):
+   - `ModelError` right after the first deploy: the role assignment can take a few minutes to apply; upload again.
+   - `ModelError` that stays, with `401` on the model call in the workbook: set the Api's
+     `Advisory__Foundry__TokenScope` to `https://ai.azure.com/.default` (container app, Environment variables, new
+     revision), check, then make it permanent in `AppHost.cs` through a PR.
+   - `RateLimited`: the deployment's capacity is the cost cap; wait a minute. Nothing retries.
+   - `Timeout`: the call took more than 30 s; a cold start of the model is possible, upload again.
+
+## 13. Telemetry workbook and recording mode
+- **Workbook.** CD deploys `finguard-demo` from `infra/workbook.bicep`: Application Insights `appi-finguard-prod-cus`,
+  Workbooks. "Recent uploads" lists the last uploads; paste an operation id into the parameter to follow that upload
+  end to end. Every trace is kept during Phase 5 (100 % sampling, D-416). Data appears after 2 to 5 minutes.
+- **Recording mode (D-417).** Run CD with `min_replicas` = `1` before recording: one Api replica stays warm, so no cold
+  start on camera. It is billed while it runs (vCPU and memory seconds beyond the free grant), so run CD again with
+  `0` right after recording.
+
 ## Cost notes
 | Resource | Expected cost |
 | --- | --- |
@@ -198,6 +223,8 @@ Each step prints PASS or FAIL. A FAIL in (a) or (b) usually means a GitHub varia
 | Container registry Basic | About 5 USD per month (billed daily, no free tier) |
 | Log Analytics and Application Insights | Free up to 5 GB of ingestion per month |
 | Key Vault | Cents: operations only, it stores nothing |
+| Azure OpenAI `narrator` (Global Standard) | Per token, cents at demo traffic; capacity 10K tokens per minute is the hard cap |
+| Container Apps with `min_replicas` = 1 | Billed while the warm replica runs; deploy with `0` after recording |
 | Static Web Apps Free | Free: 100 GB of bandwidth per month, 2 custom domains, managed certificates |
 
 The 10 USD budget alert covers the registry with room to spare. Delete the resource group when the videos are done

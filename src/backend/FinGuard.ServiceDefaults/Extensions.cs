@@ -28,6 +28,9 @@ public static class Extensions
     // FinGuard's own meters, for example "FinGuard.Advisory" (finguard.advisory.refinements).
     private const string FinGuardMeters = "FinGuard.*";
 
+    // Microsoft.Extensions.AI chat client spans and metrics (model, timings, token counts; sensitive data off, D-287).
+    private const string ChatClientTelemetry = "Experimental.Microsoft.Extensions.AI";
+
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         // Cloud seam (ADR-0005): Key Vault only when KeyVault:Uri is set; otherwise no Azure call is made.
@@ -74,12 +77,14 @@ public static class Extensions
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
                     .AddMeter(WolverineMeters)
-                    .AddMeter(FinGuardMeters);
+                    .AddMeter(FinGuardMeters)
+                    .AddMeter(ChatClientTelemetry);
             })
             .WithTracing(tracing =>
             {
                 tracing.AddSource(builder.Environment.ApplicationName)
                     .AddSource(WolverineActivitySource)
+                    .AddSource(ChatClientTelemetry)
                     .AddAspNetCoreInstrumentation(tracing =>
                         // Exclude health check requests from tracing
                         tracing.Filter = context =>
@@ -105,7 +110,13 @@ public static class Extensions
         // Cloud seam (ADR-0005): Azure Monitor only when the Application Insights connection string is set.
         if (CloudSeams.IsAzureMonitorEnabled(builder.Configuration))
         {
-            builder.Services.AddOpenTelemetry().UseAzureMonitor();
+            // Every trace during Phase 5 (D-416): the demo follows single uploads end to end. The package's default is
+            // rate-limited sampling, which TracesPerSecond would keep over SamplingRatio.
+            builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
+            {
+                options.TracesPerSecond = null;
+                options.SamplingRatio = 1.0F;
+            });
         }
 
         return builder;

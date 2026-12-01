@@ -65,6 +65,11 @@ public sealed partial class RefineNarrativeHandler(IAdvisoryNarrator narrator, I
         {
             return Rejected(advisoryId, RefinementOutcome.Timeout);
         }
+        catch (NarratorRateLimitedException)
+        {
+            // The model's capacity is the cost cap: no retry, the template stays (D-415).
+            return Rejected(advisoryId, RefinementOutcome.RateLimited);
+        }
 #pragma warning disable CA1031 // Any failure of the model call keeps the template (D-282); shutdown still cancels.
         catch (Exception) when (!ct.IsCancellationRequested)
 #pragma warning restore CA1031

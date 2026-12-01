@@ -20,6 +20,8 @@ advisory narrative. Keep the `IAdvisoryNarrator` port in the Advisory module so 
 - Only GA (stable) `1.x` packages go into `Directory.Packages.props`. Packages marked preview, alpha or rc are not used.
 - Local development (Phases 0 to 4) uses any local or free `IChatClient` endpoint; Phase 5 uses Azure AI Foundry with
   managed identity. Provider package choice is verified at the start of Phase 4.
+- Amended by ADR-0020: providers are Ollama locally (ADR-0015) and an Azure OpenAI deployment in Azure, reached with the
+  `OpenAI` SDK on the v1 endpoint and the Api's managed identity; exactly one is active per environment.
 
 ## Consequences
 - The stack matches Microsoft's forward path for .NET AI work and shares abstractions with `Microsoft.Extensions.AI`.

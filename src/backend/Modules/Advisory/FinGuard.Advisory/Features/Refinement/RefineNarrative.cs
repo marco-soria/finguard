@@ -32,6 +32,7 @@ public enum RefinementOutcome
     StatusWording,
     Format,
     Length,
+    RateLimited,
 }
 
 /// <summary>The values of <c>advisory.advisories.refinement_status</c>.</summary>

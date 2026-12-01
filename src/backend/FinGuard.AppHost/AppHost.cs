@@ -1,6 +1,7 @@
 using Azure.Provisioning;
 using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.ApplicationInsights;
+using Azure.Provisioning.CognitiveServices;
 using Azure.Provisioning.ContainerRegistry;
 using Azure.Provisioning.Expressions;
 using Azure.Provisioning.KeyVault;
@@ -100,7 +101,34 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
     TrimConfiguration(builder, SpaSettings.OriginsKey);
     var spaOrigins = builder.AddParameterFromConfiguration("spa-origins", SpaSettings.OriginsKey);
 
+    // The model for the AI context paragraph (ADR-0020, D-412, D-413): keyless (Aspire sets disableLocalAuth), Global
+    // Standard with the smallest capacity, which is also the cost cap. The Api reads endpoint and deployment from the
+    // connection string and calls it with its managed identity; Cognitive Services OpenAI User is its only role here.
+    var foundry = builder.AddAzureOpenAI("foundry")
+        // The pinned version stays until a deploy changes it: Azure's default upgrades it when a new default ships.
+        .ConfigureInfrastructure(infra =>
+        {
+            foreach (var deployment in infra.GetProvisionableResources().OfType<CognitiveServicesAccountDeployment>())
+            {
+                deployment.Properties.VersionUpgradeOption = DeploymentModelVersionUpgradeOption.NoAutoUpgrade;
+            }
+        });
+    var narrator = foundry.AddDeployment(NarratorSettings.ConnectionName, NarratorSettings.ModelName, NarratorSettings.ModelVersion)
+        .WithProperties(deployment =>
+        {
+            deployment.DeploymentName = NarratorSettings.DeploymentName;
+            deployment.SkuName = "GlobalStandard";
+            deployment.SkuCapacity = NarratorSettings.Capacity;
+        });
+    var minReplicas = ReadMinReplicas(builder);
+
     api.WithReference(appInsights)
+        .WithReference(narrator)
+        .WithRoleAssignments(foundry, CognitiveServicesBuiltInRole.CognitiveServicesOpenAIUser)
+        // The SDK reports the deployment name; the advisory names the model ("Written by an AI model (...)").
+        .WithEnvironment("Advisory__Foundry__ModelName", NarratorSettings.ModelName)
+        // A refinement call longer than this keeps the template only (D-415).
+        .WithEnvironment("Advisory__Narrator__TimeoutSeconds", NarratorSettings.TimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture))
         .WithEnvironment("Cors__AllowedOrigins", spaOrigins)
         .WithEnvironment("KeyVault__Uri", keyVault.Resource.VaultUri)
         .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser)
@@ -112,10 +140,24 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
 #pragma warning restore ASPIREPROBES001
         .PublishAsAzureContainerApp((_, app) =>
         {
-            // Scale to zero, one replica at most: rate limits are per replica (D-301, R-54). Cold start accepted (R-33).
-            app.Template.Scale.MinReplicas = 0;
+            // Scale to zero, one replica at most: rate limits are per replica (D-301, R-54). Cold start accepted (R-33);
+            // CD's min_replicas input keeps one replica warm while recording (D-417).
+            app.Template.Scale.MinReplicas = minReplicas;
             app.Template.Scale.MaxReplicas = 1;
         });
+}
+
+// CD's min_replicas input (D-417): 0 (default, scale to zero) or 1 (one warm replica for recording). Anything else fails
+// the publish instead of deploying an unexpected scale.
+static int ReadMinReplicas(IDistributedApplicationBuilder builder)
+{
+    var value = builder.Configuration[DeploySettings.MinReplicasKey]?.Trim();
+    return value switch
+    {
+        null or "" or "0" => 0,
+        "1" => 1,
+        _ => throw new InvalidOperationException($"{DeploySettings.MinReplicasKey} must be 0 or 1."),
+    };
 }
 
 // Pasted values can carry a trailing CR+LF, which once reached Entra inside the scope (AADSTS500011). CD trims and
@@ -171,6 +213,26 @@ internal static class EntraSettings
     public const string TenantIdKey = "Entra:TenantId";
     public const string TenantSubdomainKey = "Entra:TenantSubdomain";
     public const string ApiClientIdKey = "Entra:ApiClientId";
+}
+
+// The Azure model deployment (D-272, D-413). The connection name differs from the local Ollama one ("narrator") so the
+// Api can tell the providers apart; the deployment in Azure is still named "narrator".
+internal static class NarratorSettings
+{
+    public const string ConnectionName = "foundry-narrator";
+    public const string DeploymentName = "narrator";
+    // GA, Global Standard in Central US, retirement 2027-09-21 (Microsoft's model retirement schedule, checked 2026-12-01).
+    public const string ModelName = "gpt-5.4-mini";
+    public const string ModelVersion = "2026-03-17";
+    // Thousands of tokens per minute: the smallest Global Standard capacity, the hard cost cap (D-412).
+    public const int Capacity = 10;
+    public const int TimeoutSeconds = 30;
+}
+
+// Configuration key of the recording mode (environment variable Deploy__MinReplicas in CD).
+internal static class DeploySettings
+{
+    public const string MinReplicasKey = "Deploy:MinReplicas";
 }
 
 // Configuration key of the web app origins (environment variable Spa__Origins in CD).

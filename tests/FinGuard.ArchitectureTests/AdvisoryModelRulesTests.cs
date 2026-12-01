@@ -1,12 +1,13 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using FinGuard.Advisory.Features.Refinement;
 using Microsoft.EntityFrameworkCore;
 using static FinGuard.ArchitectureTests.FinGuardAssemblies;
 
 namespace FinGuard.ArchitectureTests;
 
-// The model narrator's boundaries (ADR-0006, ADR-0015).
-public sealed class AdvisoryModelRulesTests
+// The model narrator's boundaries (ADR-0006, ADR-0015, ADR-0020).
+public sealed partial class AdvisoryModelRulesTests
 {
     private const string AdvisoryAssembly = "FinGuard.Advisory";
     private const string InfrastructureNamespace = "FinGuard.Advisory.Infrastructure";
@@ -15,7 +16,10 @@ public sealed class AdvisoryModelRulesTests
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
     private static readonly string[] ModelPackagePrefixes =
-        ["Microsoft.Agents.", "OllamaSharp", "CommunityToolkit.Aspire.OllamaSharp", "Microsoft.Extensions.AI"];
+        ["Microsoft.Agents.", "OllamaSharp", "CommunityToolkit.Aspire.OllamaSharp", "Microsoft.Extensions.AI", "OpenAI"];
+
+    // Keyless model access (D-414): no key credential type in code and no key setting in configuration.
+    private static readonly string[] KeyCredentialTypes = ["System.ClientModel.ApiKeyCredential", "Azure.AzureKeyCredential"];
 
     [Fact]
     public void Assemblies_OtherThanAdvisory_DoNotReferenceModelPackages()
@@ -47,7 +51,40 @@ public sealed class AdvisoryModelRulesTests
             .ToList();
 
         Assert.True(violations.Count == 0,
-            $"Agent Framework and Ollama types belong in {InfrastructureNamespace}: {string.Join("; ", violations)}");
+            $"Agent Framework, OpenAI and Ollama types belong in {InfrastructureNamespace}: {string.Join("; ", violations)}");
+    }
+
+    [Fact]
+    public void Types_Anywhere_UseNoKeyCredential()
+    {
+        var violations = Architecture.Types
+            .SelectMany(t => t.Dependencies
+                .Where(d => KeyCredentialTypes.Contains(d.Target.FullName, StringComparer.Ordinal))
+                .Select(d => $"{t.FullName} -> {d.Target.FullName}"))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(violations.Count == 0, $"Models are reached with Entra tokens only: {string.Join("; ", violations)}");
+    }
+
+    [Fact]
+    public void AppSettings_Anywhere_HoldNoKeySetting()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "FinGuard.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var files = Directory.GetFiles(Path.Combine(root.FullName, "src"), "appsettings*.json", SearchOption.AllDirectories)
+            .Where(f => !f.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(p => p is "bin" or "obj" or "node_modules"))
+            .ToList();
+        Assert.NotEmpty(files);
+
+        var violations = files.Where(f => KeySetting().IsMatch(File.ReadAllText(f))).ToList();
+
+        Assert.True(violations.Count == 0, $"No API key settings (D-414): {string.Join("; ", violations)}");
     }
 
     [Fact]
@@ -81,6 +118,11 @@ public sealed class AdvisoryModelRulesTests
 
         Assert.True(violations.Count == 0, $"Message ToString() must carry identifiers only: {string.Join("; ", violations)}");
     }
+
+    [GeneratedRegex("""
+        "[^"]*(ApiKey|AccessKey|api-key|api_key)[^"]*"\s*:
+        """, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex KeySetting();
 
     private static bool IsModelPackage(string name) =>
         ModelPackagePrefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal));

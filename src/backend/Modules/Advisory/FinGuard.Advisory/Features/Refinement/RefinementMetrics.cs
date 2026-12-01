@@ -25,6 +25,7 @@ public static class RefinementMetrics
         RefinementOutcome.StatusWording => "rejected_status_wording",
         RefinementOutcome.Format => "rejected_format",
         RefinementOutcome.Length => "rejected_length",
+        RefinementOutcome.RateLimited => "rate_limited",
         _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
     };
 }

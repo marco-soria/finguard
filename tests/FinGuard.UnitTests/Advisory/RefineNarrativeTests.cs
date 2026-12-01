@@ -59,6 +59,14 @@ public sealed class RefineNarrativeTests
     }
 
     [Fact]
+    public async Task RefineAsync_ModelRateLimited_RejectsWithRateLimitedAndKeepsTheTemplate()
+    {
+        var result = await Refine(_ => throw new NarratorRateLimitedException());
+
+        Assert.Equal(new StoreRefinedNarrative(AdvisoryId, RefinementOutcome.RateLimited, null, null), result);
+    }
+
+    [Fact]
     public async Task RefineAsync_HostShutsDown_LetsCancellationEscape()
     {
         using var shutdown = new CancellationTokenSource();

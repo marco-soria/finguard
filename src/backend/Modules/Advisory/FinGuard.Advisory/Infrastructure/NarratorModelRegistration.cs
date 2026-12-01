@@ -1,3 +1,4 @@
+using Azure.Identity;
 using FinGuard.Advisory.Features.WriteAdvisory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,23 +8,63 @@ namespace FinGuard.Advisory.Infrastructure;
 
 internal static class NarratorModelRegistration
 {
-    /// <summary>The Aspire model resource and connection string name (D-272 names the Azure deployment the same).</summary>
+    /// <summary>The local Ollama model resource and connection string name (ADR-0015).</summary>
     public const string ConnectionName = "narrator";
+
+    /// <summary>The Azure model deployment's connection string name (ADR-0020); the deployment itself is <c>narrator</c> (D-272).</summary>
+    public const string FoundryConnectionName = "foundry-narrator";
 
     // CommunityToolkit.Aspire.OllamaSharp 13.6.1 names its HttpClient "<connection name>_httpClient".
     private const string OllamaHttpClientSuffix = "_httpClient";
 
     /// <summary>
-    /// Registers the Ollama chat client and <see cref="AgentFrameworkNarrator"/> only when the <c>narrator</c> connection
-    /// string exists (ADR-0015); returns whether it did. Without it the app writes template narratives only.
+    /// Registers <see cref="AgentFrameworkNarrator"/> over exactly one model provider (D-414): Foundry when the
+    /// <c>foundry-narrator</c> connection string exists (Azure, ADR-0020), Ollama when <c>narrator</c> does (local,
+    /// ADR-0015). Returns whether a model is configured; without one the app writes template narratives only. Both at
+    /// once fail the start.
     /// </summary>
     public static bool AddNarratorModel(this IHostApplicationBuilder builder)
     {
-        if (string.IsNullOrEmpty(builder.Configuration.GetConnectionString(ConnectionName)))
+        var ollama = builder.Configuration.GetConnectionString(ConnectionName);
+        var foundry = builder.Configuration.GetConnectionString(FoundryConnectionName);
+        if (!string.IsNullOrEmpty(ollama) && !string.IsNullOrEmpty(foundry))
+        {
+            throw new InvalidOperationException(
+                $"Configure exactly one narrator model: the '{ConnectionName}' and '{FoundryConnectionName}' connection strings are both set (D-414).");
+        }
+
+        if (!string.IsNullOrEmpty(foundry))
+        {
+            AddFoundryChatClient(builder, foundry);
+        }
+        else if (!string.IsNullOrEmpty(ollama))
+        {
+            AddOllamaChatClient(builder);
+        }
+        else
         {
             return false;
         }
 
+        builder.Services.AddSingleton<IAdvisoryNarrator, AgentFrameworkNarrator>();
+        return true;
+    }
+
+    // Keyless (D-414): the managed identity in Azure (AZURE_CLIENT_ID), the developer's sign-in elsewhere. The client does
+    // not use IHttpClientFactory, so ServiceDefaults' resilience handler never applies (D-292); retries are off.
+    private static void AddFoundryChatClient(IHostApplicationBuilder builder, string connectionString)
+    {
+        var connection = FoundryConnection.Parse(connectionString);
+        var options = builder.Configuration.GetSection(FoundryNarratorOptions.Section).Get<FoundryNarratorOptions>()
+            ?? new FoundryNarratorOptions();
+        options.Validate();
+
+        // Created on first use: the credential is never touched while the Api starts or answers /health.
+        builder.Services.AddSingleton(_ => FoundryChatClient.Create(connection, options, new DefaultAzureCredential()));
+    }
+
+    private static void AddOllamaChatClient(IHostApplicationBuilder builder)
+    {
         // No health check: the Api must stay healthy while the model downloads or is stopped.
         builder.AddOllamaApiClient(ConnectionName, settings => settings.DisableHealthChecks = true)
             // Traces keep model, timings and token counts, never prompts or completions: they contain amounts (D-287).
@@ -37,7 +78,5 @@ internal static class NarratorModelRegistration
             .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
-        builder.Services.AddSingleton<IAdvisoryNarrator, AgentFrameworkNarrator>();
-        return true;
     }
 }
