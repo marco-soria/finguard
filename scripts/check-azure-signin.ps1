@@ -41,7 +41,8 @@ $env:AZURE_SIGNIN_HEADLESS = if ($ChecksOnly) { '1' } else { '0' }
 Push-Location $web
 try {
     # First time on this machine: pnpm exec playwright install chromium
-    pnpm exec playwright test --config e2e-azure/playwright.config.ts
+    # Only the sign-in check: screenshots.azure.ts belongs to capture-azure-screenshots.ps1.
+    pnpm exec playwright test --config e2e-azure/playwright.config.ts signin.azure.ts
     $exitCode = $LASTEXITCODE
 }
 finally {
