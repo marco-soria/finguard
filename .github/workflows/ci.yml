@@ -86,7 +86,7 @@ jobs:
       - run: pnpm run --if-present test
       - run: pnpm run build
 
-  # Workflows and the Static Web Apps template are checked without deploying anything (ADR-0019).
+  # Workflows and the hand-written templates are checked without deploying anything (ADR-0019, D-416).
   infra:
     runs-on: ubuntu-latest
     steps:
@@ -95,6 +95,8 @@ jobs:
         run: docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color # 1.7.12
       - name: Build the Static Web Apps template
         run: az bicep build --file infra/static-web-app.bicep --stdout > /dev/null
+      - name: Build the demo workbook template
+        run: az bicep build --file infra/workbook.bicep --stdout > /dev/null
 
   ci-gate:
     if: always()
