@@ -23,6 +23,8 @@ alwaysApply: false
 - Authentication sits behind an `AuthService` abstraction: `DevAuthProvider` or `EntraAuthProvider`
   (`@azure/msal-browser`), chosen by `public/runtime-config.json` before bootstrap (D-376). Only
   `entra-auth-provider.ts` imports MSAL, and it loads lazily in Entra mode. Never commit `runtime-config.local.json`.
+- After sign-in the router decides where to go, never MSAL (D-390): `/login` keeps `guestGuard`, and every return URL
+  goes through `safeReturnUrl` (same-app relative paths only).
 - Money goes through `UsdPipe` (`shared/`), always USD (D-208). Ratios come from the API unrounded; the SPA formats
   them with `formatRatio` and never derives a status (D-207). Shares and limits use `formatPercent`.
 - A status shows as text plus a pill coloured with the `--fg-status-*` tokens from `styles.css`; never colour alone

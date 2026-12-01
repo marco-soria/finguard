@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthProvider, AuthSession, AuthUser, isExpired } from './auth-provider';
+import { HOME_URL } from './return-url';
 
 /** The only authentication API for components, guards and interceptors (D-78). */
 @Injectable({ providedIn: 'root' })
@@ -19,8 +20,8 @@ export class AuthService {
     return this.provider.problem;
   }
 
-  async signIn(user: string): Promise<void> {
-    this.current.set(await this.provider.signIn(user));
+  async signIn(user: string, returnUrl: string = HOME_URL): Promise<void> {
+    this.current.set(await this.provider.signIn(user, returnUrl));
   }
 
   /** Keeps the session usable: an expired one is renewed silently or cleared. Returns whether one remains. */

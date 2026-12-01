@@ -31,8 +31,11 @@ export abstract class AuthProvider {
     return Promise.resolve();
   }
 
-  /** Dev: returns the session. Entra: redirects to the sign-in page, so the promise never settles. */
-  abstract signIn(user: string): Promise<AuthSession>;
+  /**
+   * Dev: returns the session. Entra: redirects to the sign-in page, so the promise never settles, and comes back to
+   * `returnUrl` (a path `safeReturnUrl` already validated).
+   */
+  abstract signIn(user: string, returnUrl: string): Promise<AuthSession>;
 
   /** The stored session, or null when there is none or it has expired. */
   abstract restore(): AuthSession | null;
