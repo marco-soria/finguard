@@ -6,6 +6,9 @@ fictional. Upload them from the web app with any cut-off date from 2000-01-01 (t
 Format (see `AGENTS.md`, domain rules): header `position_id,asset_class,book_value,currency,description`, UTF-8,
 at most 10,000 rows and 5 MB. Validation errors use the codes `Portfolio.Csv.*`.
 
+For the recorded videos, use the four files in [`samples/demo/`](../demo/README.md) instead: each one has a designed
+result (compliant, warning, breached and its corrected resubmission) and an upload order.
+
 `book_value` is the amount the entity carries in its accounts, in USD (`currency` must be `USD`). Compliance limits
 are evaluated on book value, not market value (ADR-0010). A row may be 0 (a fully written-down position); the file
 total must be greater than 0.

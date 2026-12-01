@@ -8,6 +8,11 @@ an AI narrative. It is a portfolio project built local-first, at near-zero cost 
 
 **Live demo:** [finguard.marcosoria.dev](https://finguard.marcosoria.dev) (sign up with an email one-time code).
 
+<!-- Videos (D-434, D-435): uncomment the line below once both YouTube links exist; replace each PRODUCT_DEMO_URL and
+TECHNICAL_DEEP_DIVE_URL with the video's link. Kept commented out so the README has no broken links.
+**Videos:** [Product demo (90 s)](PRODUCT_DEMO_URL) · [Technical deep dive (5 min)](TECHNICAL_DEEP_DIVE_URL)
+-->
+
 ## Status
 
 | Phase | State | Scope |
