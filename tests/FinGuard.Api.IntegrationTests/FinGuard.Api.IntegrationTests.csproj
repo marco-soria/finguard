@@ -11,6 +11,8 @@
   <ItemGroup>
     <!-- The sample files are uploaded end to end: their README states the Compliance outcome too. -->
     <None Include="..\..\samples\portfolios\*.csv" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The demo files for the videos (D-432): DemoPortfolioTests keeps their README's expected results true. -->
+    <None Include="..\..\samples\demo\*.csv" LinkBase="samples\demo" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,9 @@
+position_id,asset_class,book_value,currency,description
+CSH-301,cash,780000.00,USD,Operating account at Example Bank
+CSH-302,cash,500000.00,USD,Money market fund (fictional)
+FI-301,fixed_income,600000.00,USD,Short-term treasury fund
+FI-302,fixed_income,400000.00,USD,Investment-grade bond fund
+SH-301,shares,520000.00,USD,Global equity index fund
+SH-302,shares,400000.00,USD,Technology sector fund (fictional)
+RE-301,real_estate,500000.00,USD,Office building in Sample City
+RE-302,real_estate,300000.00,USD,Logistics warehouse (fictional)
