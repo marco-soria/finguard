@@ -23,3 +23,4 @@ ADR to change its meaning: add a new one that supersedes it.
 | [0016](0016-request-protection.md) | Request protection: rate limiting and forwarded headers | Accepted |
 | [0017](0017-azure-deployment.md) | Azure deployment: Aspire to Container Apps, passwordless PostgreSQL, startup migrations, OIDC CD | Accepted |
 | [0018](0018-identity-entra-external-id.md) | Identity: Entra External ID, scope check, self-service onboarding | Accepted |
+| [0019](0019-web-app-hosting.md) | Web app hosting: Static Web Apps, CORS and security headers | Accepted |

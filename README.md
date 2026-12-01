@@ -16,7 +16,7 @@ an AI narrative. It is a portfolio project built local-first, at near-zero cost 
 | 3 Compliance | ✓ Done | Domain model and versioned global limit policy ([ADR-0012](docs/adr/0012-compliance-domain-model.md)), evaluation of every accepted submission with `EvaluationCompleted`, result API, result on the submission detail page, light and dark theme (one toolbar button; follows the operating system until you choose) |
 | 4 Advisory | ✓ Done | Deterministic rebalance proposal ([ADR-0013](docs/adr/0013-rebalance-engine.md)) stored with every evaluation, in `EvaluationCompleted`, the API and the detail page. Template narrative for every evaluation, validated against its facts ([ADR-0014](docs/adr/0014-advisory-narrative.md)). Optional AI context paragraph from a local model, with no figures or statuses, shown only when it passes validation ([ADR-0015](docs/adr/0015-model-narrator.md)) |
 | Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21); FG brand mark and favicon set (Brief #22) |
-| 5 Azure | In progress | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24). Next: the SPA on Static Web Apps, Azure AI Foundry |
+| 5 Azure | In progress | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24); the web app on Azure Static Web Apps at [finguard.marcosoria.dev](https://finguard.marcosoria.dev) with CORS and security headers ([ADR-0019](docs/adr/0019-web-app-hosting.md), Brief #25). Next: Azure AI Foundry |
 
 Event flow today: an accepted upload publishes `SubmissionAccepted` (class totals) through the outbox in the same
 transaction, and Compliance stores its own portfolio snapshot from it ([ADR-0011](docs/adr/0011-portfolio-compliance-integration-contract.md)).
@@ -52,7 +52,8 @@ Every decision is recorded in the [decisions log](docs/decisions.md) (append-onl
 
 ```mermaid
 flowchart LR
-  SPA["Angular SPA"] -->|"HTTPS + bearer token"| API["Api<br/>Minimal APIs"]
+  SPA["Angular SPA<br/>(Static Web Apps in Azure)"] -->|"HTTPS + bearer token<br/>(CORS, exact origins)"| API["Api<br/>Minimal APIs"]
+  SPA -->|"sign-in"| Entra["Entra External ID"]
   subgraph Monolith["Modular monolith (.NET 10)"]
     API --> Tenancy
     API --> Portfolio
@@ -176,6 +177,8 @@ replicas the effective limit is N times the configured one.
 
 ## Azure
 
+Live demo: [https://finguard.marcosoria.dev](https://finguard.marcosoria.dev) (sign up with an email one-time code).
+
 `aspire deploy`, run by the manual CD workflow, deploys the Api from the AppHost
 ([ADR-0017](docs/adr/0017-azure-deployment.md)). It creates these resources in `rg-finguard-prod-cus` (Central US):
 - a Container Apps environment and the `api` container app (scales to zero, at most one replica)
@@ -186,8 +189,14 @@ replicas the effective limit is N times the configured one.
 
 The Api applies its migrations at startup under a database lock and answers `/health` and `/alive` anonymously.
 Business endpoints accept only Entra External ID access tokens with the `access_as_user` scope; the CD smoke step
-checks that a call without a token and one with a garbage token answer `401`. The SPA moves to Static Web Apps in
-Brief #25, so until then Entra sign-in is tried locally ([`docs/runbooks/entra-setup.md`](docs/runbooks/entra-setup.md)).
+checks that a call without a token and one with a garbage token answer `401`.
+
+The same workflow provisions the web app on Azure Static Web Apps (Free, `swa-finguard-prod-cus`) from
+[`infra/static-web-app.bicep`](infra/static-web-app.bicep), builds it, writes its production `runtime-config.json`
+(Entra mode, the Api URL) and uploads it with a deployment token read at run time and never stored. The web app sends
+a strict Content Security Policy, HSTS and the other security headers; the Api accepts cross-origin calls only from
+the web app's exact origins ([ADR-0019](docs/adr/0019-web-app-hosting.md)). The Api keeps its default Container Apps
+hostname.
 The Entra external tenant lives in `rg-finguard-shared-cus`, so tearing down `rg-finguard-prod-cus` never deletes it.
 
 Cost: PostgreSQL is in the 12-month free services, Container Apps stays within its free grant at demo traffic, and

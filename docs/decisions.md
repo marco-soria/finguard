@@ -3,6 +3,67 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-11-30 (session 41: Brief #25 planned and executed, the web app on Static Web Apps)
+
+Branch `feat/spa-on-static-web-apps` (after #44). ADR-0019.
+
+### Planning decisions (session 41)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-391 | Web app on Azure Static Web Apps Free (`swa-finguard-prod-cus`), provisioned by a small Bicep from CD unless Aspire models it | D-144, D-274. Aspire 17 does not model it (preflight) |
+| D-392 | SWA deployment token read at run time after OIDC sign-in and masked; never stored as a secret | |
+| D-393 | The Api keeps its default Container Apps hostname in Phase 5; only the web app gets `finguard.marcosoria.dev`. Amends D-273 | Fewer DNS steps; Phase 6 uses one origin |
+| D-394 | Runtime config `apiBaseUrl`; the interceptor sends the token only to the API origin | |
+| D-395 | CORS policy `Spa`: exact origins from configuration (`SPA_ORIGINS`), GET/POST, `Authorization` and `Content-Type`, exposes `Retry-After`, no credentials; fail fast without origins in Production | ADR-0016 note closed |
+| D-396 | Security headers and SPA fallback in `staticwebapp.config.json`; CSP without `unsafe-eval`, `connect-src` limited to self, the Api origin and `*.ciamlogin.com` | |
+| D-397 | Entra `redirectUri` = the page origin at run time; both the custom domain and the default SWA hostname are registered redirect URIs | |
+
+### Decisions and approved deviations (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-398 | `redirectUri` is optional in `runtime-config.json` and defaults to `window.location.origin`; CD does not write it | Owner approval. The brief's CD step (write `redirectUri`) contradicted D-397 |
+| D-399 | The CSP adds `frame-src https://*.ciamlogin.com`: MSAL's `acquireTokenSilent` falls back to a hidden iframe after the refresh token expires. If third-party cookies are blocked, that call fails and the user signs in again; accepted | Owner approval; ADR-0019 |
+| D-400 | The production build sets `optimization.styles.inlineCritical: false`: critical CSS inlining adds an `onload` handler that `script-src 'self'` blocks. Checked: `index.html` has no inline handler or script; bundles stay minified | Owner approval |
+| D-401 | `style-src 'unsafe-inline'` stays: Angular and Material insert `<style>` elements at run time, and a static host cannot issue a per-request nonce | Owner approval; ADR-0019 |
+| D-402 | Every action in `ci.yml` and `cd.yml` is pinned to a full commit SHA with a `# vX.Y.Z` comment (checkout 7.0.1, setup-dotnet 6.1.0, setup-node 7.1.0, pnpm/action-setup 6.1.1, azure/login 3.1.0, static-web-apps-deploy v1). `.github/dependabot.yml` already had `github-actions` (monthly, one group), so the pins get updates. CI job `infra`: `actionlint` 1.7.12 from a digest-pinned image, and `az bicep build` | Owner request at plan approval |
+| D-403 | `API_BASE` becomes an injection token: `<apiBaseUrl>/api/v1`. `apiBaseUrl` is optional in both modes (empty = relative, so local Entra testing through the proxy still works); when set it must be exactly an `https://` origin (no path, no user info), else startup shows the configuration error | |
+| D-404 | CORS fails fast outside Development (not only Production), like the authority (D-60), and also on an invalid origin (wildcard, path, `http` except loopback). Configuration key `Spa:Origins` (CD: `Spa__Origins`), AppHost parameter `spa-origins`, Api `Cors__AllowedOrigins` | Same pattern as D-386 |
+| D-405 | A preflight never carries `Access-Control-Expose-Headers` (Fetch standard). The tests check it on the actual response (a 401) and on a 429 from an allowed origin, which also proves CORS runs before the rate limiter | The brief's test wording put it on the preflight |
+| D-406 | CD checks the variables before the Azure sign-in, now including `ENTRA_WEB_CLIENT_ID` and `SPA_ORIGINS` (each origin must match `^https://[a-z0-9.-]+$`). The web app smoke test checks that `runtime-config.json` has exactly `apiBaseUrl`, `auth.mode`, `auth.clientId`, `auth.authority` and `auth.apiScope` | |
+| D-407 | The Bicep template takes `name` and `location` from CD (`SWA_NAME` in `cd.yml`, `AZURE_LOCATION`); tags as the resource group with `managedBy=bicep`; staging environments disabled. Caching: `runtime-config.json` `no-store`, `index.html` `no-cache`, `*.js`/`*.css` one year `immutable` (hashed names) | |
+
+### Preflight facts (2026-11-30)
+- Aspire: no package deploys Static Web Apps. `CommunityToolkit.Aspire.Hosting.Azure.StaticWebApps` 9.5.0 is the local
+  emulator only, with no 17.x.
+- `Azure/static-web-apps-deploy`: `v1` = `4d27395796ac319302594769cfe812bd207490b1` (2024-09-11), still the newest.
+- Static Web Apps Free: 2 custom domains per app, 100 GB bandwidth per month with no overage, 10 apps per
+  subscription, 15,000 files.
+- COOP `same-origin-allow-popups`: sign-in is `loginRedirect` (top-level navigation), so COOP does not apply; MSAL's
+  COOP warnings concern popups and redirect-bridge pages, which FinGuard does not use. Azure confirmation: R-64.
+- Pinned packages: `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` still no stable 17.x (17.0.0-preview.1 only);
+  `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 unchanged (needs Microsoft.Extensions.AI 11, D-290, D-367). The
+  dev-environment table now says so, so later preflights report "unchanged" unless a newer version appears.
+
+### Results
+- Backend `dotnet test -c Release`: 755 / 755 (baseline 739): `CorsTests` (allowed and unknown preflights, exposed
+  `Retry-After`, 429 with CORS, `/health` without CORS, fail fast without or with invalid origins) and AppHost tests
+  (`spa-origins` in publish mode, absent in run mode). `dotnet format --verify-no-changes` clean, build 0 warnings.
+- Vitest 272 / 272 (baseline 245): `API_BASE`, interceptor origin checks (Api origin yes; Entra, lookalike host, http,
+  relative no), runtime config `apiBaseUrl` and `redirectUri` default, `staticwebapp.config.json` checks.
+  `pnpm lint` and `pnpm build` clean.
+- E2E 18 / 18 twice in dev mode (`Entra__TenantId` blank for the session, the owner's local config set aside, then
+  restored).
+- `az bicep build` (Bicep 0.49.2) and `actionlint` 1.7.12 clean locally. Nothing deployed.
+
+### Risks
+- **R-62 closed**: the owner's real sign-in worked locally (tokens validated against the metadata issuer).
+- **R-64 CSP and MSAL.** A too-strict CSP or COOP can break the redirect flow or Angular styles. The owner's Azure
+  check (manual smoke A7 to A10) confirms it; the fix is a header change, not code.
+
+### Next step
+Owner: `docs/runbooks/azure-setup.md` step 11 (SPA_ORIGINS, two CD runs, Entra redirect URIs, Cloudflare DNS guide),
+then Brief #26: Azure AI Foundry narrator through managed identity, telemetry views for the video, final screenshots.
+
 ## Delta 2026-11-30 (session 40: post-login navigation fix after the owner's local Entra check)
 
 Branch `fix/entra-post-login-navigation` (after #43). The owner's local Entra check (runbook Part B) found:

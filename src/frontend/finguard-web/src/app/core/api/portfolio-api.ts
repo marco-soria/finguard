@@ -79,6 +79,7 @@ export interface SubmissionReceived {
 @Injectable({ providedIn: 'root' })
 export class PortfolioApi {
   private readonly http = inject(HttpClient);
+  private readonly apiBase = inject(API_BASE);
 
   /**
    * One page of the history. `HttpClient`, not `httpResource`: "Load more" appends pages, which a resource cannot
@@ -91,12 +92,12 @@ export class PortfolioApi {
     if (filters.cutOffTo) params = params.set('cutOffTo', filters.cutOffTo);
     if (filters.currentOnly) params = params.set('currentOnly', 'true');
     if (cursor) params = params.set('cursor', cursor);
-    return this.http.get<SubmissionList>(`${API_BASE}/portfolio/submissions`, { params });
+    return this.http.get<SubmissionList>(`${this.apiBase}/portfolio/submissions`, { params });
   }
 
   submission(id: Signal<string>): HttpResourceRef<SubmissionDetails | undefined> {
     return httpResource<SubmissionDetails>(
-      () => `${API_BASE}/portfolio/submissions/${encodeURIComponent(id())}`,
+      () => `${this.apiBase}/portfolio/submissions/${encodeURIComponent(id())}`,
     );
   }
 
@@ -105,6 +106,6 @@ export class PortfolioApi {
     const form = new FormData();
     form.append('file', file, file.name);
     form.append('cutOffDate', cutOffDate);
-    return this.http.post<SubmissionReceived>(`${API_BASE}/portfolio/submissions`, form);
+    return this.http.post<SubmissionReceived>(`${this.apiBase}/portfolio/submissions`, form);
   }
 }

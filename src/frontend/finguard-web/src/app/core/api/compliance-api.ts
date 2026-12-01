@@ -1,5 +1,5 @@
 import { httpResource, HttpResourceRef } from '@angular/common/http';
-import { Injectable, Signal } from '@angular/core';
+import { inject, Injectable, Signal } from '@angular/core';
 import { API_BASE } from './api-base';
 
 /** `Cash`, `FixedIncome`, `Shares` or `RealEstate` (enum names, D-202). */
@@ -66,6 +66,8 @@ export const EVALUATION_NOT_FOUND = 'Compliance.Evaluation.NotFound';
 /** Compliance endpoints. Resource factories must run in an injection context (D-102). */
 @Injectable({ providedIn: 'root' })
 export class ComplianceApi {
+  private readonly apiBase = inject(API_BASE);
+
   /** No request while `submissionId` is undefined (for example a rejected submission, D-204). */
   evaluation(
     submissionId: Signal<string | undefined>,
@@ -73,7 +75,7 @@ export class ComplianceApi {
     return httpResource<EvaluationResponse>(() => {
       const id = submissionId();
       return id
-        ? `${API_BASE}/compliance/submissions/${encodeURIComponent(id)}/evaluation`
+        ? `${this.apiBase}/compliance/submissions/${encodeURIComponent(id)}/evaluation`
         : undefined;
     });
   }

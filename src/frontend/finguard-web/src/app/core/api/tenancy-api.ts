@@ -17,13 +17,16 @@ export interface CurrentTenant {
 @Injectable({ providedIn: 'root' })
 export class TenancyApi {
   private readonly http = inject(HttpClient);
+  private readonly apiBase = inject(API_BASE);
 
   getCurrentTenant(): Observable<CurrentTenant> {
-    return this.http.get<CurrentTenant>(`${API_BASE}/tenancy/me`);
+    return this.http.get<CurrentTenant>(`${this.apiBase}/tenancy/me`);
   }
 
   /** Creates the organization for a signed-in user without one (D-373). 409 `Tenancy.AlreadyOnboarded` on repeat. */
   onboard(organizationName: string): Observable<CurrentTenant> {
-    return this.http.post<CurrentTenant>(`${API_BASE}/tenancy/onboarding`, { organizationName });
+    return this.http.post<CurrentTenant>(`${this.apiBase}/tenancy/onboarding`, {
+      organizationName,
+    });
   }
 }

@@ -104,3 +104,5 @@ Copy `src/backend/Modules/Tenancy/FinGuard.Tenancy/Features/GetCurrentTenant/` f
 - `<UseCase>Endpoint.cs`: internal `Map<UseCase>(this RouteGroupBuilder)` extension, called from the module's
   `Map<Module>Endpoints`; it sends with `InvokeForCurrentTenantAsync<Result<T>>` and maps with `ToHttpResult`.
 - Wolverine discovers only public handler and message types.
+- CORS origins come only from configuration (`Cors:AllowedOrigins`, exact https origins, D-395): never
+  `AllowAnyOrigin`, wildcards or origins in code. The `Spa` policy applies to `/api/*` only.

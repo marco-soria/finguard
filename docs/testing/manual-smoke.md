@@ -28,8 +28,8 @@ Before you start: note the environment, the branch or image tag, the date, and w
 
 ## Azure (after each CD run, ADR-0017)
 
-The SPA is not in Azure until Brief #25, so steps 1 to 12 run locally; the Entra sign-in is checked locally too
-(`docs/runbooks/entra-setup.md`, Part B). After a deploy, check:
+Steps 1 to 12 run locally under Aspire. In Azure the web app is at `https://finguard.marcosoria.dev` and at the Static
+Web App's default hostname from the CD job summary (ADR-0019). After a deploy, check:
 
 | # | Step | Expected result | Who |
 | --- | --- | --- | --- |
@@ -38,6 +38,10 @@ The SPA is not in Azure until Brief #25, so steps 1 to 12 run locally; the Entra
 | A3 | Application Insights `appi-finguard-prod-cus`: open Transaction search (or Logs: `requests`) for the last 30 minutes. | The requests from A2 appear. Health probes do not (they are filtered out of traces). Logs from the Api appear in `traces`. | owner |
 | A4 | Container app `api`: Settings, then Environment variables. Key Vault `kv-finguard-prod-cus`: Secrets. | No password, key or connection string with credentials. The database connection string has a host and a database only. The vault has no secrets. | owner |
 | A5 | Container app `api`: Log stream or Console logs, from the start of the latest revision. | "Applied migrations for …" for the four modules (or nothing to apply). No exception, and no warning about a missing authority (the D-357 switch is gone). | owner |
-| A6 | Container app `api`: Settings, then Environment variables. | `Authentication__Schemes__Bearer__Authority` is `https://<subdomain>.ciamlogin.com/<tenant-id>/v2.0` and `Authentication__Schemes__Bearer__Audience` is the API client id. No `AllowMissingAuthority`. A real sign-in against the Azure Api waits for the public SPA (#25). | owner |
+| A6 | Container app `api`: Settings, then Environment variables. | `Authentication__Schemes__Bearer__Authority` is `https://<subdomain>.ciamlogin.com/<tenant-id>/v2.0` and `Authentication__Schemes__Bearer__Audience` is the API client id. No `AllowMissingAuthority`. `Cors__AllowedOrigins` is the value of `SPA_ORIGINS`. | owner |
+| A7 | Open `https://finguard.marcosoria.dev` in a private window. Sign up with an email (one-time code), set up the organization, upload `samples/portfolios/valid-shares-heavy.csv` with any valid cut-off date, open the submission. | Sign-up and onboarding succeed; the upload is `Accepted`; the detail page shows the evaluation, the proposal and the advisory narrative within a few seconds. No error in the browser console (no CSP violation). | owner |
+| A8 | Sign out, then sign in again with the same email. Repeat on the default `https://<name>.azurestaticapps.net` hostname. | Back on the submission history with the same organization on both hosts, never stuck on `/login` (D-390, D-397). | owner |
+| A9 | Response headers of the web app (DevTools Network on `/`, or a securityheaders-style check). Then `/runtime-config.json` and a deep link such as `/submissions/unknown`. | `Content-Security-Policy` (the Api origin in `connect-src`, no `unsafe-eval`), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`. The runtime config has `mode: "entra"`, identifiers only, and `Cache-Control: no-store`. The deep link loads the app. | auto (CD) + owner |
+| A10 | DevTools Network: an Api call from the web app, and an upload over the limit if you can trigger one (429). | `Access-Control-Allow-Origin` is the web app's origin; a 429 shows the real delay, because `Retry-After` is readable. | owner |
 
 Record the result of each step (pass, fail with a short note) in the PR or the deployment notes.

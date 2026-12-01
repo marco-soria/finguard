@@ -95,7 +95,11 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
         .ConfigureInfrastructure(infra =>
             infra.GetProvisionableResources().OfType<KeyVaultService>().Single().Name = $"kv-finguard-prod-{AzureNames.Region}");
 
+    // The web app's exact origins (D-395): the production environment variable SPA_ORIGINS, comma separated.
+    var spaOrigins = builder.AddParameterFromConfiguration("spa-origins", SpaSettings.OriginsKey);
+
     api.WithReference(appInsights)
+        .WithEnvironment("Cors__AllowedOrigins", spaOrigins)
         .WithEnvironment("KeyVault__Uri", keyVault.Resource.VaultUri)
         .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser)
         .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
@@ -112,7 +116,7 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
         });
 }
 
-// Run mode only: the web app moves to Static Web Apps in #25; the local model is never deployed (ADR-0015).
+// Run mode only: Azure serves the web app from Static Web Apps (ADR-0019); the local model is never deployed (ADR-0015).
 static void AddLocalOnlyResources(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
 {
     // Local model for the AI context paragraph (ADR-0015). Off by default (D-293): opt in with FinGuard:Ai:Enabled=true
@@ -152,4 +156,10 @@ internal static class EntraSettings
     public const string TenantIdKey = "Entra:TenantId";
     public const string TenantSubdomainKey = "Entra:TenantSubdomain";
     public const string ApiClientIdKey = "Entra:ApiClientId";
+}
+
+// Configuration key of the web app origins (environment variable Spa__Origins in CD).
+internal static class SpaSettings
+{
+    public const string OriginsKey = "Spa:Origins";
 }

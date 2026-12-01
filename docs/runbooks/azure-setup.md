@@ -104,7 +104,7 @@ succeeds, `aspire deploy` does not need the role: delete the assignment and the 
 ## 8. Resource providers
 Subscription: Settings, then Resource providers. Make sure these are **Registered**, and register any that is not:
 `Microsoft.App`, `Microsoft.ContainerRegistry`, `Microsoft.DBforPostgreSQL`, `Microsoft.OperationalInsights`,
-`Microsoft.Insights`, `Microsoft.KeyVault`, `Microsoft.ManagedIdentity`.
+`Microsoft.Insights`, `Microsoft.KeyVault`, `Microsoft.ManagedIdentity`, `Microsoft.Web` (Static Web Apps, ADR-0019).
 
 ## 9. GitHub environment
 Repo: Settings, then Environments, then New environment `production`.
@@ -119,6 +119,7 @@ Repo: Settings, then Environments, then New environment `production`.
   | `AZURE_SUBSCRIPTION_ID` | Subscription ID from step 4 |
   | `AZURE_LOCATION` | `centralus` |
   | `AZURE_RESOURCE_GROUP` | `rg-finguard-prod-cus` |
+  | `SPA_ORIGINS` | The web app's exact origins, comma separated, no spaces: see step 11 |
 
 ## 10. Deploy
 After the deploy workflow is on `main`:
@@ -126,7 +127,7 @@ After the deploy workflow is on `main`:
 2. Approve the `production` deployment.
 
 The first run takes several minutes, because creating the PostgreSQL server is slow. The run ends with the Api URL
-in the job summary and `/health` = 200. Then go through the Azure section of `docs/testing/manual-smoke.md`.
+and the web app URL in the job summary, `/health` = 200, and the web app smoke test green. Then go through the Azure section of `docs/testing/manual-smoke.md`.
 
 ### If the deploy fails
 - `AuthorizationFailed` on `Microsoft.Authorization/roleAssignments/write`: check step 6, in particular the RBAC
@@ -138,6 +139,33 @@ in the job summary and `/health` = 200. Then go through the Azure section of `do
   deleting the resource group, Key Vault keeps the name for its soft-delete period. Purge the deleted vault (Key
   Vaults, then Manage deleted vaults) before deploying again.
 
+## 11. Web app on Static Web Apps (ADR-0019)
+CD creates the Free Static Web App `swa-finguard-prod-cus` from `infra/static-web-app.bicep`, uploads the build and
+reads the deployment token at run time; there is no token to store. Its default hostname (`<name>.azurestaticapps.net`)
+is only known after the first run.
+1. **`SPA_ORIGINS`.** Environment `production`, add the variable. For the first run use only
+   `https://finguard.marcosoria.dev`.
+2. **First run.** Run CD (step 10). Note the default hostname in the step "Provision the Static Web App" or in the job
+   summary.
+3. **Both origins.** Set `SPA_ORIGINS` to `https://finguard.marcosoria.dev,https://<default-hostname>` (no spaces, no
+   trailing slash) and run CD again. The Api's CORS now accepts both hosts.
+4. **Entra redirect URIs (D-397).** Entra admin center, switch to the external tenant, App registrations,
+   `FinGuard Web`, Authentication, Single-page application: add `https://finguard.marcosoria.dev` and
+   `https://<default-hostname>`, keep `http://localhost:4200`, Save. No redirect URI goes in the runtime config: the
+   web app uses its own origin.
+5. **Custom domain.** Follow the separate guide "Guía DNS: finguard.marcosoria.dev en Cloudflare": a CNAME to the
+   default hostname, **DNS only** (grey cloud), then Static Web App, Custom domains, Add, "Custom domain on other DNS".
+   Azure issues the certificate; a proxied record breaks validation and renewal.
+6. **Check.** Run A7 to A10 in `docs/testing/manual-smoke.md`.
+
+### If the web app steps fail
+- "The production environment variable SPA_ORIGINS is not set" or "must be exact https origins": fix the variable
+  (step 11.1 or 11.3).
+- `MissingSubscriptionRegistration` for `Microsoft.Web`: register the provider (step 8).
+- The upload works but sign-in returns `AADSTS50011` (redirect URI mismatch): add the host to `FinGuard Web` (step 11.4).
+- The browser console shows a CSP violation: the fix is a header change in
+  `src/frontend/finguard-web/public/staticwebapp.config.json` (R-64), through a PR.
+
 ## Cost notes
 | Resource | Expected cost |
 | --- | --- |
@@ -146,6 +174,7 @@ in the job summary and `/health` = 200. Then go through the Azure section of `do
 | Container registry Basic | About 5 USD per month (billed daily, no free tier) |
 | Log Analytics and Application Insights | Free up to 5 GB of ingestion per month |
 | Key Vault | Cents: operations only, it stores nothing |
+| Static Web Apps Free | Free: 100 GB of bandwidth per month, 2 custom domains, managed certificates |
 
 The 10 USD budget alert covers the registry with room to spare. Delete the resource group when the videos are done
 (D-280).
