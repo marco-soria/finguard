@@ -1,7 +1,8 @@
 # Phase 6 handover
 
 State of FinGuard at the end of Phase 5 (December 2026), for the Phase 6 brief: FinGuard and VestAlign deployed
-together on one VPS ([ADR-0021](adr/0021-phase-6-joint-vps-deployment.md)). Nothing of Phase 6 is built yet.
+together on one VPS ([ADR-0021](adr/0021-phase-6-joint-vps-deployment.md)). Brief #29 (December 2026) prepared the
+FinGuard side: see "Ready for the VPS (Brief #29)" below.
 
 ## Where Phase 5 ended
 - Release `v1.0.0-azure` marks the Azure version; the videos are linked from the README.
@@ -30,13 +31,34 @@ together on one VPS ([ADR-0021](adr/0021-phase-6-joint-vps-deployment.md)). Noth
 - **Demo data**: `samples/demo/` with expected results (D-437); no database seeding.
 - **Manual checks**: `docs/testing/manual-smoke.md` is meant for the VPS too; its VPS steps are not written yet.
 
+## Ready for the VPS (Brief #29, [ADR-0022](adr/0022-compose-deployment-shape.md))
+FinGuard against the joint contract's rows 1–14: [vps-joint-deploy-contract.md](vps-joint-deploy-contract.md),
+section "FinGuard status".
+- **Compose output**: `aspire publish` with `Deploy:Target=compose` writes `deploy/compose/docker-compose.yaml`
+  (`scripts/compose-publish.ps1`): `api` (no host port) and `web` (the only published port) on the subnet
+  `10.89.0.0/24`, no database service, no dashboard. Variables: `deploy/compose/.env.example` and its README.
+- **Entry container**: `src/frontend/finguard-web/Dockerfile` (nginx-unprivileged, uid 101): SPA, `/api/`, `/health`,
+  `/alive` forwarding, security headers, `runtime-config.json` from `AUTH_MODE` / `ENTRA_*`. The V2 proxy only routes
+  by hostname and terminates TLS.
+- **Two proxies**: set `TRUSTED_PROXY_CIDR` on `web` to the shared proxy's network; empty trusts nobody. The Api trusts
+  only the Compose subnet (`ForwardedHeaders__KnownNetworks`). Check per-IP rate limiting with two clients (R-69).
+- **Images**: `.github/workflows/images.yml` pushes `ghcr.io/<owner>/finguard-api` and `finguard-web` (commit SHA and
+  `main`) after CI succeeds for a push to `main`; `platform` input for V1 (`linux/amd64` default). Packages start private.
+- **Database**: one database and one login role on the shared server; pass the Npgsql connection string as
+  `FINGUARD_DB_CONNECTION_STRING`. The Api migrates at startup.
+- **AI context**: off in Compose (template only). The provider and its credential are a Phase 6 decision (D-456 revised).
+- **Checks**: `scripts/compose-smoke.ps1` (also in CI) and `docs/testing/manual-smoke.md`, section "Compose (local)".
+- **Entra**: add the VPS origin (and `http://localhost:8080` for a local Compose run) as SPA redirect URIs of
+  `FinGuard Web`.
+
 ## What is open
 | Topic | State | Where |
 | --- | --- | --- |
-| AI provider without Azure | Undecided: Ollama on the VPS (CPU, small model), a hosted API with a key, or template only. The model never computes amounts or decides compliance (ADR-0014) | ADR-0006, ADR-0015, ADR-0020 |
+| AI provider without Azure | Undecided, template only until then: Ollama on the VPS (CPU, small model) or a hosted API. A key-based vendor requires amending ADR-0020 first (D-456 revised). The model never computes amounts or decides compliance (ADR-0014) | ADR-0006, ADR-0015, ADR-0020 |
 | Model call missing from the upload trace | In Azure the model call did not appear in the upload's end-to-end trace (the workbook showed it). Check with the Phase 6 telemetry | R-67 |
-| Aspire Docker Compose publisher | `Aspire.Hosting.Docker` 17.0.1 is stable on NuGet (checked 2026-12-04). Align it with the AppHost's Aspire 17 version and check what it generates (proxy, PostgreSQL, the web app) before relying on it | ADR-0021, D-277 |
-| Pinned packages | Stable `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 17.0.1 and `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 exist; check their `Microsoft.Extensions.*` 11 dependencies first | R-45, R-51, R-68 |
-| Images | GHCR, built by GitHub Actions; workflow not written. The Azure CD uses `aspire deploy` and ACR | ADR-0021, D-355 |
+| Aspire Docker Compose publisher | Done: `Aspire.Hosting.Docker` 17.0.0 (aligned with the AppHost) | ADR-0022 |
+| Pinned packages | `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 17.0.1 adopted; `CommunityToolkit.Aspire.OllamaSharp` stays 13.6.1 (17.0.0 needs `Microsoft.Extensions.AI` 11) | R-68 |
+| Images | Done: `images.yml` to GHCR. Architecture chosen in V1 | ADR-0022, D-455 |
+| Forwarded headers through two proxies | nginx `real_ip` from `TRUSTED_PROXY_CIDR`; verify with two real clients through the shared proxy | R-69 |
 | Tooling | Deployment panel, proxy, VPS provider and size, backups, telemetry backend: chosen in the Phase 6 brief with current docs | ADR-0021 |
 | Rate limits | Counters are in memory per replica; fine for one replica on one VPS | ADR-0016 |

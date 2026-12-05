@@ -1,6 +1,6 @@
 # ADR-0016: Request protection: rate limiting and forwarded headers
 
-- Status: Accepted
+- Status: Accepted; trusted peers amended by [ADR-0022](0022-compose-deployment-shape.md) (loopback by default, `KnownNetworks`, `TrustAllNetworks` for Azure)
 - Date: 2026-11-27
 
 ## Context

@@ -85,14 +85,16 @@ public sealed class CorsTests(ApiFixture fixture)
     [Theory]
     [InlineData("")]
     [InlineData(" , ")]
-    public async Task Startup_ProductionWithoutOrigins_FailsWithClearMessage(string origins)
+    public async Task Preflight_ProductionWithoutOrigins_AllowsNoCrossOriginCaller(string origins)
     {
+        // Compose serves the SPA from the Api's origin (ADR-0022): no origins is valid and allows nobody.
         await using var factory = new ProductionApiFactory(fixture.ConnectionString,
             builder => builder.UseSetting("Cors:AllowedOrigins", origins));
+        using var client = factory.CreateClient();
 
-        var error = Assert.Throws<InvalidOperationException>(() => factory.Server);
+        using var response = await client.SendAsync(Preflight(Origin, BusinessPath), _ct);
 
-        Assert.Contains("'Cors:AllowedOrigins' is missing", error.Message, StringComparison.Ordinal);
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
     }
 
     [Theory]

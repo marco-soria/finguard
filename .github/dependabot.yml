@@ -40,3 +40,12 @@ updates:
       # Angular, angular-eslint and TypeScript majors go through `ng update` in a dedicated brief.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+
+  # Base images of the web entry container, pinned by digest (ADR-0022).
+  - package-ecosystem: docker
+    directory: /src/frontend/finguard-web
+    schedule:
+      interval: monthly
+    groups:
+      web-images:
+        patterns: ["*"]

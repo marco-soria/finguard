@@ -14,14 +14,9 @@ public static class CorsSetup
 
     public static WebApplicationBuilder AddFinGuardCors(this WebApplicationBuilder builder)
     {
+        // Empty means no cross-origin caller: the SPA is same-origin in Development (its proxy) and in Compose (the web
+        // entry container, ADR-0022). The Azure AppHost always sets the Static Web Apps origins (D-395).
         var origins = ParseOrigins(builder.Configuration[AllowedOriginsKey]);
-        // Development reaches the Api through the SPA's proxy (same origin); everywhere else a browser needs CORS.
-        if (origins.Length == 0 && !builder.Environment.IsDevelopment())
-        {
-            throw new InvalidOperationException(
-                $"'{AllowedOriginsKey}' is missing. Outside Development set it to the web app's origins, comma separated.");
-        }
-
         builder.Services.AddCors(options => options.AddPolicy(PolicyName, policy => policy
             .WithOrigins(origins)
             .WithMethods(HttpMethods.Get, HttpMethods.Post)

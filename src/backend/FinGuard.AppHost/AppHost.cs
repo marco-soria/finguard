@@ -1,3 +1,4 @@
+using Aspire.Hosting.Azure;
 using Azure.Provisioning;
 using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.ApplicationInsights;
@@ -11,52 +12,71 @@ using Microsoft.Extensions.Configuration;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
-// Azure deployment (ADR-0017). `aspire run` keeps the local container on the same data volume; `aspire publish` and
-// `aspire deploy` produce an Azure Database for PostgreSQL flexible server with Microsoft Entra authentication only.
-var postgres = builder.AddAzurePostgresFlexibleServer("postgres")
-    // The default volume name is the one the plain PostgreSQL container used, so local data survives.
-    .RunAsContainer(container => container.WithDataVolume())
-    .ConfigureInfrastructure(infra =>
-    {
-        var server = infra.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
-        server.Name = $"psql-finguard-prod-{AzureNames.Region}";
-        // PostgreSQL 18 is GA on flexible server; Azure.Provisioning.PostgreSql 1.1.1 has no enum member for it yet.
-        server.Version = new BicepValue<PostgreSqlFlexibleServerVersion>(new StringLiteralExpression("18"));
-        server.Sku = new PostgreSqlFlexibleServerSku { Name = "Standard_B1ms", Tier = PostgreSqlFlexibleServerSkuTier.Burstable };
-        server.Storage = new PostgreSqlFlexibleServerStorage { StorageSizeInGB = 32 };
-        server.HighAvailability = new PostgreSqlFlexibleServerHighAvailability
-        {
-            Mode = PostgreSqlFlexibleServerHighAvailabilityMode.Disabled,
-        };
-    });
-var database = postgres.AddDatabase("finguard");
+// Publish target (D-454): required in publish mode, ignored by `aspire run`.
+var target = DeploySettings.ReadTarget(builder);
 
-var api = builder.AddDotnetProject("api", "../FinGuard.Api/FinGuard.Api.csproj")
-    .WithReference(database)
-    .WaitFor(database);
-
-// Entra External ID (ADR-0018, D-371): required to publish; locally only when the AppHost secret store sets Entra:TenantId.
-if (builder.ExecutionContext.IsPublishMode || !string.IsNullOrWhiteSpace(builder.Configuration[EntraSettings.TenantIdKey]))
+// Compose (ADR-0022): the database lives on an external server; the Api gets ConnectionStrings__finguard from the
+// environment and the Compose file has no PostgreSQL service.
+var api = builder.AddDotnetProject("api", "../FinGuard.Api/FinGuard.Api.csproj");
+if (target == DeployTarget.Compose)
 {
-    AddEntraAuthentication(builder, api);
-}
-
-if (builder.ExecutionContext.IsPublishMode)
-{
-    AddAzureHosting(builder, api);
+    api.WithReference(builder.AddConnectionString("finguard"));
 }
 else
 {
-    // In publish mode the readiness probe below registers the same /health check.
-    api.WithHttpHealthCheck("/health");
-    AddLocalOnlyResources(builder, api);
+    var database = AddAzurePostgres(builder);
+    api.WithReference(database).WaitFor(database);
+}
+
+// Entra External ID (ADR-0018, D-371): required to publish; locally only when the AppHost secret store sets Entra:TenantId.
+var entra = builder.ExecutionContext.IsPublishMode || !string.IsNullOrWhiteSpace(builder.Configuration[EntraSettings.TenantIdKey])
+    ? AddEntraAuthentication(builder, api)
+    : null;
+
+switch (target)
+{
+    case DeployTarget.Azure:
+        AddAzureHosting(builder, api);
+        break;
+    case DeployTarget.Compose:
+        AddComposeHosting(builder, api, entra!);
+        break;
+    default:
+        // In publish mode the readiness probe registers the same /health check.
+        api.WithHttpHealthCheck("/health");
+        AddLocalOnlyResources(builder, api);
+        break;
 }
 
 builder.Build().Run();
 
+// Azure deployment (ADR-0017). `aspire run` keeps the local container on the same data volume; `aspire publish` and
+// `aspire deploy` produce an Azure Database for PostgreSQL flexible server with Microsoft Entra authentication only.
+static IResourceBuilder<AzurePostgresFlexibleServerDatabaseResource> AddAzurePostgres(IDistributedApplicationBuilder builder)
+{
+    var postgres = builder.AddAzurePostgresFlexibleServer("postgres")
+        // The default volume name is the one the plain PostgreSQL container used, so local data survives.
+        // The default volume name is the one the plain PostgreSQL container used, so local data survives.
+        .RunAsContainer(container => container.WithDataVolume())
+        .ConfigureInfrastructure(infra =>
+        {
+            var server = infra.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
+            server.Name = $"psql-finguard-prod-{AzureNames.Region}";
+            // PostgreSQL 18 is GA on flexible server; Azure.Provisioning.PostgreSql 1.1.1 has no enum member for it yet.
+            server.Version = new BicepValue<PostgreSqlFlexibleServerVersion>(new StringLiteralExpression("18"));
+            server.Sku = new PostgreSqlFlexibleServerSku { Name = "Standard_B1ms", Tier = PostgreSqlFlexibleServerSkuTier.Burstable };
+            server.Storage = new PostgreSqlFlexibleServerStorage { StorageSizeInGB = 32 };
+            server.HighAvailability = new PostgreSqlFlexibleServerHighAvailability
+            {
+                Mode = PostgreSqlFlexibleServerHighAvailabilityMode.Disabled,
+            };
+        });
+    return postgres.AddDatabase("finguard");
+}
+
 // The Api validates Entra access tokens: authority on ciamlogin.com, audience = the API app's client id (D-370). The
 // values are identifiers, not secrets: GitHub environment variables in CD, the AppHost secret store locally (D-371).
-static void AddEntraAuthentication(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
+static EntraParameters AddEntraAuthentication(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api)
 {
     TrimConfiguration(builder, EntraSettings.TenantIdKey, EntraSettings.TenantSubdomainKey, EntraSettings.ApiClientIdKey);
     var tenantId = builder.AddParameterFromConfiguration("entra-tenant-id", EntraSettings.TenantIdKey);
@@ -66,6 +86,57 @@ static void AddEntraAuthentication(IDistributedApplicationBuilder builder, IReso
     api.WithEnvironment("Authentication__Schemes__Bearer__Authority",
             ReferenceExpression.Create($"https://{subdomain}.ciamlogin.com/{tenantId}/v2.0"))
         .WithEnvironment("Authentication__Schemes__Bearer__Audience", apiClientId);
+    return new EntraParameters(tenantId, subdomain, apiClientId);
+}
+
+// Publish target compose (ADR-0022): the Api and the web entry container on one network, no database service, no
+// dashboard. Only web publishes a port; the shared proxy on the host routes to it (D-453).
+static void AddComposeHosting(IDistributedApplicationBuilder builder, IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> api, EntraParameters entra)
+{
+    builder.AddDockerComposeEnvironment("compose")
+        // Telemetry goes to OTEL_EXPORTER_OTLP_ENDPOINT when the host sets one; the dashboard is another public surface.
+        .WithDashboard(false)
+        // A fixed subnet, so the Api can trust forwarded headers from this network only (ForwardedHeaders:KnownNetworks).
+        .ConfigureComposeFile(file =>
+        {
+            foreach (var network in file.Networks.Values)
+            {
+                network.Ipam = new Aspire.Hosting.Docker.Resources.ServiceNodes.Ipam
+                {
+                    Config = [new Dictionary<string, string> { ["subnet"] = ComposeSettings.Subnet }],
+                };
+            }
+        });
+
+    api.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
+        .WithEnvironment("ForwardedHeaders__KnownNetworks", ComposeSettings.Subnet)
+        // Same origin through web: no CORS (an empty Cors__AllowedOrigins allows no cross-origin caller).
+        .PublishAsDockerComposeService((_, service) =>
+        {
+            // Inside the network only: no host port. 8080 is the .NET container default.
+            service.Environment["HTTP_PORTS"] = ComposeSettings.ApiPort;
+            // A readable variable name instead of the parameter's default (FINGUARD).
+            service.Environment["ConnectionStrings__finguard"] = "${FINGUARD_DB_CONNECTION_STRING}";
+            service.Expose = [ComposeSettings.ApiPort];
+            service.Restart = "unless-stopped";
+        });
+
+    var webClientId = builder.AddParameter("entra-web-client-id");
+    builder.AddDockerfile("web", "../../frontend/finguard-web")
+        .WithHttpEndpoint(targetPort: 8080)
+        .WithExternalHttpEndpoints()
+        .WithEnvironment("AUTH_MODE", "entra")
+        .WithEnvironment("ENTRA_CLIENT_ID", webClientId)
+        .WithEnvironment("ENTRA_AUTHORITY", ReferenceExpression.Create($"https://{entra.Subdomain}.ciamlogin.com/{entra.TenantId}"))
+        .WithEnvironment("ENTRA_API_SCOPE", ReferenceExpression.Create($"api://{entra.ApiClientId}/access_as_user"))
+        .WaitFor(api)
+        .PublishAsDockerComposeService((_, service) =>
+        {
+            // The shared proxy's address range on the VPS (D-453); empty trusts no proxy, so X-Forwarded-* is ignored.
+            service.Environment["TRUSTED_PROXY_CIDR"] = "${TRUSTED_PROXY_CIDR:-}";
+            service.Ports = ["${WEB_PORT:-8080}:8080"];
+            service.Restart = "unless-stopped";
+        });
 }
 
 // Publish mode only: the Container Apps environment, telemetry, Key Vault and the Api's container app settings.
@@ -133,6 +204,8 @@ static void AddAzureHosting(IDistributedApplicationBuilder builder, IResourceBui
         .WithEnvironment("KeyVault__Uri", keyVault.Resource.VaultUri)
         .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser)
         .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
+        // Container Apps ingress addresses are not fixed: Azure opts in to trusting any peer (Brief #29).
+        .WithEnvironment("ForwardedHeaders__TrustAllNetworks", "true")
         .WithExternalHttpEndpoints()
 #pragma warning disable ASPIREPROBES001 // Experimental probe API; it maps to the container app's probes.
         .WithHttpProbe(ProbeType.Liveness, "/alive")
@@ -230,11 +303,51 @@ internal static class NarratorSettings
     public const int TimeoutSeconds = 30;
 }
 
-// Configuration key of the recording mode (environment variable Deploy__MinReplicas in CD).
+// Configuration keys of the deployment (environment variables Deploy__MinReplicas and Deploy__Target).
 internal static class DeploySettings
 {
     public const string MinReplicasKey = "Deploy:MinReplicas";
+    public const string TargetKey = "Deploy:Target";
+
+    /// <summary>
+    /// The publish target (D-454): <c>azure</c> or <c>compose</c>, case-insensitive. Null in run mode. In publish mode a
+    /// missing or unknown value fails, so a publish never falls back to a target nobody chose.
+    /// </summary>
+    public static DeployTarget? ReadTarget(IDistributedApplicationBuilder builder)
+    {
+        if (!builder.ExecutionContext.IsPublishMode)
+        {
+            return null;
+        }
+
+        return builder.Configuration[TargetKey]?.Trim().ToLowerInvariant() switch
+        {
+            "azure" => DeployTarget.Azure,
+            "compose" => DeployTarget.Compose,
+            _ => throw new InvalidOperationException(
+                $"{TargetKey} must be 'azure' or 'compose' to publish (environment variable Deploy__Target)."),
+        };
+    }
 }
+
+internal enum DeployTarget
+{
+    Azure,
+    Compose,
+}
+
+// The Compose output (ADR-0022).
+internal static class ComposeSettings
+{
+    // Outside Docker's default address pools, so it does not collide with networks Docker creates on its own.
+    public const string Subnet = "10.89.0.0/24";
+    public const string ApiPort = "8080";
+}
+
+internal sealed record EntraParameters(
+    IResourceBuilder<ParameterResource> TenantId,
+    IResourceBuilder<ParameterResource> Subdomain,
+    IResourceBuilder<ParameterResource> ApiClientId);
 
 // Configuration key of the web app origins (environment variable Spa__Origins in CD).
 internal static class SpaSettings

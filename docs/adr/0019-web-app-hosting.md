@@ -1,6 +1,6 @@
 # ADR-0019: Web app hosting: Static Web Apps, CORS and security headers
 
-- Status: Accepted
+- Status: Accepted; the Compose web image carries the same headers ([ADR-0022](0022-compose-deployment-shape.md))
 - Date: 2026-11-30
 
 ## Context

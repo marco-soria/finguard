@@ -16,7 +16,7 @@ public sealed class AzurePublishModelTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.FinGuard_AppHost>(
-            ["--operation", "publish"], TestContext.Current.CancellationToken);
+            ["--operation", "publish", "Deploy:Target=azure"], TestContext.Current.CancellationToken);
         _app = await builder.BuildAsync(TestContext.Current.CancellationToken);
         _model = _app.Services.GetRequiredService<DistributedApplicationModel>();
     }
@@ -52,6 +52,8 @@ public sealed class AzurePublishModelTests : IAsyncLifetime
         var environment = await PublishEnvironmentAsync();
 
         Assert.Equal("Production", environment["ASPNETCORE_ENVIRONMENT"]);
+        // Container Apps ingress addresses are not fixed: Azure opts in to trusting any peer (Brief #29).
+        Assert.Equal("true", environment["ForwardedHeaders__TrustAllNetworks"]);
         // D-372: the D-357 switch is gone.
         Assert.DoesNotContain(environment.Keys, k => k.Contains("AllowMissingAuthority", StringComparison.Ordinal));
     }

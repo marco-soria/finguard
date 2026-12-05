@@ -147,6 +147,8 @@ jobs:
           Azure__CredentialSource: AzureCli
           # The AppHost accepts only 0 or 1 (D-417).
           Deploy__MinReplicas: ${{ inputs.min_replicas }}
+          # Publishing needs an explicit target (D-454).
+          Deploy__Target: azure
         # Entra__TenantId, Entra__TenantSubdomain, Entra__ApiClientId (the AppHost's entra-* parameters, D-371) and
         # Spa__Origins (spa-origins, the Api's CORS policy, D-395) come trimmed from GITHUB_ENV (D-408).
         run: >-

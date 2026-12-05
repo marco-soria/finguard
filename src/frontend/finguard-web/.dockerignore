@@ -1,0 +1,12 @@
+# Only what the build needs; never the local Entra config (D-376) or installed modules.
+node_modules
+dist
+.angular
+e2e
+e2e-azure
+test-results
+playwright-report
+Dockerfile
+.dockerignore
+public/runtime-config.local.json
+public/runtime-config.local.json.devauth-bak

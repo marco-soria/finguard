@@ -1,0 +1,101 @@
+# Joint VPS deployment contract — FinGuard + VestAlign (v3)
+
+v3 (2026-12-05, after FinGuard Brief #29): row 7 now covers two proxies in a row, the private subnet is per app, the
+AI provider note follows D-456 (revised), the reusable list includes the Compose files, and "FinGuard status" records
+FinGuard against rows 1–14. FinGuard's side: [ADR-0022](adr/0022-compose-deployment-shape.md),
+[phase-6-handover.md](phase-6-handover.md).
+
+Purpose: paste this into the VestAlign planning project so VestAlign is built to deploy next to FinGuard on one VPS
+without per-project infrastructure work. It records what both projects must provide. Tooling choices (VPS provider and
+size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the joint Phase 6 with current docs.
+
+## Paths to the VPS (agreed 2026-12-05)
+
+- **FinGuard**: local → Azure (Phase 5, archived as `v1.0.0-azure`) → VPS.
+- **VestAlign**: local → VPS directly. No Azure deployment, no Azure-hosted services. Its videos are recorded on the
+  VPS. The only Azure-side dependency is its Entra External ID tenant (free core tier, first 50,000 monthly active
+  users).
+
+## Shape of the deployment (agreed direction)
+
+- One Linux VPS running Docker Compose.
+- One reverse proxy terminating TLS for both apps; one subdomain per app under `marcosoria.dev`
+  (`finguard.marcosoria.dev`, `vestalign.marcosoria.dev`).
+- One PostgreSQL server (container) with **one database per app** and one login role per app; no cross-database access.
+- Each app's Compose network has its own fixed private subnet (FinGuard: `10.89.0.0/24`); VestAlign picks another one.
+- Container images built in each repository's GitHub Actions and pushed to GHCR.
+- Microsoft Entra External ID for both apps (see "Identity for VestAlign").
+- Backups and uptime monitoring shared (decided in Phase 6).
+
+## What each app must provide (VestAlign checklist)
+
+| #   | Requirement                                                                                                                                                                                                                                                       | Why                                                                          |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 1   | Aspire AppHost that publishes to **Docker Compose** (`Aspire.Hosting.Docker`, `aspire publish`), with a stable package version aligned with the Aspire version in use                                                                                             | One generation path for both apps                                            |
+| 2   | **One entry container per app**: a web container serves the SPA at `/` and forwards `/api/...` (versioned, e.g. `/api/v1`) to the API container on the app's private network. The shared proxy only routes by hostname to that entry container and terminates TLS | No CORS in production; the shared proxy knows nothing about each app's paths |
+| 3   | All configuration from **environment variables** (12-factor); no secrets in images or the repo; a documented `.env.example`                                                                                                                                       | The VPS injects config; secrets live in the VPS secret store                 |
+| 4   | Health endpoints `/health` (readiness, checks the database) and `/alive` (liveness), unauthenticated, never calling an AI model                                                                                                                                   | Proxy and uptime checks                                                      |
+| 5   | **Database migrations at startup** guarded by a PostgreSQL advisory lock, idempotent                                                                                                                                                                              | Zero manual DB steps on deploy                                               |
+| 6   | Connection string per app pointing to its own database and role; schema names may repeat across apps                                                                                                                                                              | Isolation on a shared server                                                 |
+| 7   | Two proxies in a row (shared proxy → entry container → API): the entry container takes the client IP from `X-Forwarded-For` only when the peer is the shared proxy's network (env var, empty = trust nobody) and sends the API **one** value, replacing the caller's header, never appending; `X-Forwarded-Proto` only from the trusted proxy. The API trusts forwarded headers only from its own private network (known network list, `ForwardLimit = 1`), loopback when unset. HTTPS assumed at the proxy | Correct client IPs for rate limits and logs; an appended header would make every visitor the proxy's IP and the per-IP limit global |
+| 8   | Structured logs to stdout; OpenTelemetry via OTLP endpoint taken from env vars (exporter optional)                                                                                                                                                                | One observability setup for both                                             |
+| 9   | Auth: JWT bearer against Entra External ID with authority/audience/scope from env vars; dev-only auth that cannot be enabled in production                                                                                                                        | Same identity setup as FinGuard                                              |
+| 10  | SPA reads runtime config from a `runtime-config.json` served by the container (API base `/api`, Entra client ids), not baked at build time                                                                                                                        | One image for every environment                                              |
+| 11  | Images: non-root user, pinned base images, `pnpm` for the Angular build, multi-stage builds, image size reasonable                                                                                                                                                | Security and pull time on a small VPS                                        |
+| 12  | Memory budget: the API runs within ~512 MB; no in-process model; AI calls (if any) go to an external endpoint or stay off by a setting                                                                                                                            | Two apps + PostgreSQL share one small VPS                                    |
+| 13  | Rate limiting and upload limits enabled in production defaults                                                                                                                                                                                                    | Public internet exposure                                                     |
+| 14  | CD workflow: build, test, push images to GHCR with an immutable tag (commit SHA); deployment step added in Phase 6                                                                                                                                                | Same pipeline shape for both                                                 |
+
+## FinGuard status (after Brief #29)
+
+| #   | Status | Where / what is left |
+| --- | --- | --- |
+| 1   | Met | `Aspire.Hosting.Docker` 17.0.0 = `AspireVersion`; `Deploy:Target=compose`, `scripts/compose-publish.ps1` |
+| 2   | Met | `web` (nginx) serves `/` and forwards `/api/`, `/health`, `/alive` to `api:8080`; only `web` publishes a port |
+| 3   | Met | `deploy/compose/.env.example`; no ids or secrets in images or the repo |
+| 4   | Met | `/health` checks the database (Npgsql data source); `/alive` is the self check; no model call; anonymous |
+| 5   | Met | `pg_advisory_lock` around every module's migrations at startup (`ModuleMigrations`, D-352) |
+| 6   | Met | `FINGUARD_DB_CONNECTION_STRING`; module schemas inside FinGuard's own database. Database and role created in V2 |
+| 7   | Met by configuration | `TRUSTED_PROXY_CIDR` on `web`, `ForwardedHeaders__KnownNetworks=10.89.0.0/24` on the api. Verify with two real clients in V2 (R-69) |
+| 8   | Partly | Logs go to stdout as plain console text (message templates, not JSON); OTLP from `OTEL_EXPORTER_OTLP_ENDPOINT`. JSON console and the telemetry backend: V3 |
+| 9   | Met | Authority and audience from env; the `access_as_user` scope is fixed in code (D-370) and the SPA's scope comes from env; `/dev/token` exists only in Development |
+| 10  | Met | `runtime-config.json` written at container start; `apiBaseUrl` empty = same origin (`/api/v1`) |
+| 11  | Met | Non-root (web uid 101, api uid 1654), multi-stage pnpm build, every base image pinned by digest (the api's `ContainerBaseImage` keeps the tag beside the digest); sizes web 61 MB, api 239 MB |
+| 12  | Measured, no threshold | No in-process model; AI off. `compose-smoke.ps1` prints `docker stats` for the api: about 84 MiB after startup, migrations and the smoke requests (three runs, 2026-12-05). Real load and `mem_limit`: V1 |
+| 13  | Met | Rate limits on by default (120 reads, 20 anonymous, 10 uploads per minute), upload 5 MB (nginx 6 MB envelope) |
+| 14  | Met | `images.yml` runs on `workflow_run` of CI, only when CI succeeded for a push to `main` in this repository, and builds the commit CI tested (SHA and `main` tags); also `workflow_dispatch`. Deployment step in V3 |
+
+## Identity for VestAlign
+
+| Option                                                           | Setup                                                                                                                    | Trade-off                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| **A. Its own external tenant, e.g. `vestalignid`** (recommended) | About 30 minutes following FinGuard's `docs/runbooks/entra-setup.md`; link it to the same Azure subscription for billing | Sign-in URL and branding say VestAlign; the apps stay independent |
+
+Separate SPA and API app registrations, email one-time code, self-service sign-up user flow, API scope
+`access_as_user`, redirect URIs `http://localhost:4200` and the VPS origin.
+
+## Reusable from the FinGuard repository (copy and adapt, do not reference)
+
+- Runbook: `docs/runbooks/entra-setup.md`.
+- Frontend auth: `AuthProvider` abstraction over `@azure/msal-browser`, `runtime-config.json` loading, guest guard with
+  safe `returnUrl`, provisioned guard with `/me` cache.
+- Backend: JWT bearer setup with required scope, dev-only auth isolated from production, `ForwardedHeaders`, rate
+  limiting partitions, ProblemDetails errors, startup migrations under an advisory lock, `/health` and `/alive`.
+- Tooling: `scripts/dev-session.ps1` (snapshot, start, stop, `-DevAuth`), `AGENTS.md` session rules, PR body flow.
+- Security headers (CSP, frame-src for `ciamlogin.com`): already re-expressed for nginx in
+  `src/frontend/finguard-web/docker/security-headers.conf`.
+- Entry container (Brief #29): `src/frontend/finguard-web/Dockerfile` (pnpm build, `nginx-unprivileged` by digest),
+  `docker/default.conf` (SPA fallback, `/api/` forwarding, cache rules), `docker/proxy.conf` (single `X-Forwarded-For`),
+  `docker/40-finguard-config.sh` (`runtime-config.json` and trusted-proxy settings from env vars).
+- Compose and CI (Brief #29): `Deploy:Target` in the AppHost, `scripts/compose-publish.ps1`, `deploy/compose/`
+  (`compose.local.yml`, `.env.example`, README), `scripts/compose-smoke.ps1`, `.github/workflows/images.yml`, the
+  SDK container properties in `FinGuard.Api.csproj`.
+
+## Open for Phase 6 (do not decide earlier)
+
+- VPS provider and size; Dokploy vs plain Compose + proxy; Caddy vs Traefik.
+- AI provider without Azure (shared decision if VestAlign also uses a model): off, a hosted OpenAI-compatible API,
+  or a small local model. FinGuard runs template only until then; a key-based vendor requires amending FinGuard's
+  ADR-0020 (no keys) first (D-456 revised).
+- Backup target and schedule; uptime monitor.
+- Whether both apps share one Compose project or two projects on one Docker network.

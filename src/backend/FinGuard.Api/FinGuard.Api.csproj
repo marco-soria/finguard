@@ -1,5 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- SDK container (ADR-0022): `dotnet publish -t:PublishContainer`, no Dockerfile. Chiseled Ubuntu with ICU and tzdata
+       ("extra", so culture and time-zone behaviour match the default image); non-root `app` user, port 8080.
+       Base pinned by the multi-arch manifest digest of mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
+       (resolved 2026-12-05). Dependabot does not update this property: refresh the digest in each majors review. -->
+  <PropertyGroup>
+    <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:34effe1dcde0312696c4d45bcb8782f8b3f8dbc7b05510e4c80b3d7ba23252b6</ContainerBaseImage>
+    <ContainerRepository>finguard-api</ContainerRepository>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Aspire.Azure.Npgsql" />
     <PackageReference Include="Dapper" />
