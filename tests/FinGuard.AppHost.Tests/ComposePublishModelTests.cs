@@ -50,6 +50,18 @@ public sealed class ComposePublishModelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Api_ComposeTarget_HasNoModelProvider()
+    {
+        var environment = await PublishEnvironmentAsync("api");
+
+        // Template only (ADR-0014, D-456 revised): no narrator connection, so AddNarratorModel registers no model and the
+        // advisory comes from the TemplateNarrator (FoundryNarratorTests.AddNarratorModel_NoConnection_RegistersTemplateOnly).
+        Assert.DoesNotContain(environment.Keys, k => k.StartsWith("ConnectionStrings__", StringComparison.Ordinal) && k != "ConnectionStrings__finguard");
+        Assert.DoesNotContain(environment.Keys, k => k.StartsWith("Advisory__", StringComparison.Ordinal));
+        Assert.DoesNotContain(_model.Resources, r => r.Name is "ollama" or "foundry" or "narrator" or "foundry-narrator");
+    }
+
+    [Fact]
     public async Task Web_ComposeTarget_GetsEntraRuntimeConfigFromParameters()
     {
         var environment = await PublishEnvironmentAsync("web");
