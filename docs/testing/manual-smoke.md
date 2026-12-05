@@ -47,4 +47,15 @@ Web App's default hostname from the CD job summary (ADR-0019). After a deploy, c
 | A11 | From the repository root: `pwsh scripts/check-azure-signin.ps1`. Type your email and the one-time code in the window it opens (D-410). Then sign in as a new user in a private window. | (a) runtime config, (b) authorize scope, (d) sign-in each print PASS; on a redirect error the AADSTS code is printed. A new user sees a progress bar, then "Set up your organization", never the submission history first (D-409). No `runtime-config.local.json` request in the Network tab. | owner (script) |
 | A12 | Before recording (D-432, D-433): in the demo organization, upload `samples/demo/03-breached.csv` with a fresh cut-off date and open it. Then check the workbook's "AI context outcomes". | The Context section appears with two or three short sentences. If the workbook shows `rejected_length` (or the Context is missing), report it before recording. | owner |
 
+## Compose (local, ADR-0022)
+Follow `deploy/compose/README.md` ("Run locally") with real Entra values in `deploy/compose/.env`, after adding
+`http://localhost:8080` as an SPA redirect URI of `FinGuard Web`. The model is always off in Compose.
+
+| # | Step | Expected result | Who |
+| --- | --- | --- | --- |
+| C1 | `pwsh scripts/compose-smoke.ps1` | Every line PASS, then "compose stack down: yes". | auto |
+| C2 | Open `http://localhost:8080`, sign in, upload `samples/demo/03-breached.csv` with a past cut-off date and open it. | Breached with one alert (Shares) and a `Full` proposal; the advisory shows the template only ("Written from a template."), no Context subsection and no "Adding AI context…". | owner |
+| C3 | DevTools Network on that page. | Every Api call goes to the same origin (`/api/v1/...`), no CORS preflight; responses carry the CSP header; `runtime-config.json` has an empty `apiBaseUrl` and no `runtime-config.local.json` request. | owner |
+| C4 | Stop with `docker compose ... down` (README). | The stack is gone; `docker volume ls` shows no new volume. | owner |
+
 Record the result of each step (pass, fail with a short note) in the PR or the deployment notes.

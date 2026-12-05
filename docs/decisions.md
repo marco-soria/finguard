@@ -3,6 +3,53 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-05 (session 48: Brief #29 VPS readiness)
+
+Branch `feat/vps-readiness` (after #53). ADR-0022 added; ADR-0016 and ADR-0019 amended. The brief's Appendix A is
+labelled "session 46"; recorded here as session 48 (sessions 46 and 47 already exist).
+
+### Planning decisions (session 48: Phase 6 preparation)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-451 | VestAlign goes from local straight to the VPS; no Azure phase; its videos are recorded on the VPS | Planning chat (option B) |
+| D-452 | VestAlign uses Entra External ID; recommended its own external tenant (`vestalignid`), fallback: FinGuard's tenant with new registrations | Contract v2 |
+| D-453 | Each app exposes one entry container (SPA + `/api` forwarding + headers + runtime config); the shared proxy routes by hostname only | Contract v2 |
+| D-454 | AppHost publish target chosen by `Deploy:Target` (`azure` / `compose`); Compose output has no database service | ADR-0022 |
+| D-455 | Images built by GitHub Actions and pushed to GHCR, tagged by commit SHA; architecture decided in V1 | ADR-0021, ADR-0022 |
+| D-456 | **Revised during execution (owner):** the AI provider for non-Azure hosts, and any credential type it needs, are decided in Phase 6 with the chosen vendor; an API key would require amending ADR-0020 then. Compose runs template only | Replaces the brief's "OpenAI-compatible configuration (managed identity or API key)" |
+
+### Risks and flags
+| ID | Risk | Notes |
+| --- | --- | --- |
+| R-69 | Per-IP rate limiting through two proxies (shared proxy, nginx, Api) is proven only by the smoke's spoofing check and unit/integration tests. Verify with two real clients through the shared proxy in V2, with `TRUSTED_PROXY_CIDR` set | Owner addition |
+
+### Decisions and approved deviations (execution)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-457 | `Deploy:Target` is trimmed and case-insensitive; missing, empty or unknown fails publish with "Deploy:Target must be 'azure' or 'compose'". `cd.yml` sets `Deploy__Target: azure`; publish-mode AppHost tests pass `Deploy:Target=azure` | D-454 |
+| D-458 | `web` is part of the generated Compose (`AddDockerfile`, compose target only), not a hand-written addition | Owner answer 1 |
+| D-459 | Forwarded headers, secure by default: no setting = loopback only (restored even after `ASPNETCORE_FORWARDEDHEADERS_ENABLED` clears the lists); `ForwardedHeaders:KnownNetworks` (CIDR list, invalid fails the start); `ForwardedHeaders:TrustAllNetworks=true` set only by the Azure AppHost path; both fail the start. `ForwardLimit = 1` unchanged | Owner answer 2; amends ADR-0016's trust assumption |
+| D-460 | An empty `Cors:AllowedOrigins` is valid outside Development and means no cross-origin access; no extra switch | Owner answer 3 |
+| D-461 | nginx with two proxies: `set_real_ip_from` from `TRUSTED_PROXY_CIDR` (empty = trust nobody), `real_ip_header X-Forwarded-For`, `real_ip_recursive on`; the Api gets `X-Forwarded-For: $remote_addr` (replaced, not appended); `X-Forwarded-Proto` from the caller only when the peer is trusted and the value is `http` or `https`, else `$scheme` | Owner addition |
+| D-462 | Compose details: subnet `10.89.0.0/24` (outside Docker's default pools); api `HTTP_PORTS=8080`, expose only; database variable `FINGUARD_DB_CONNECTION_STRING` (instead of Aspire's default `FINGUARD`); web port `${WEB_PORT:-8080}`; `restart: unless-stopped`; `docker-compose.yaml` committed with a "generated" header | ADR-0022 |
+| D-463 | Images: web on `nginxinc/nginx-unprivileged:stable-alpine` (nginx 1.30.6) by digest, uid 101; `runtime-config.json` written to `/tmp/finguard` and served by alias; missing static files 404; Docker DNS re-resolved every 10 s. Api via SDK containers on `aspnet:10.0-noble-chiseled-extra` (uid 1654, port 8080); the Azure deploy builds the same image. Dependabot watches the web base image digests | Owner-approved choices |
+| D-464 | Task 3 (OpenAI-compatible provider) dropped: `FoundryNarratorOptions` and the Azure path unchanged, ADR-0020's no-keys rule intact. `ComposePublishModelTests.Api_ComposeTarget_HasNoModelProvider` pins template only in Compose | Owner decision |
+| D-465 | `images.yml`: push to `main` and `workflow_dispatch` (`platform`: `linux/amd64` default, `linux/arm64`); `permissions: {}` at the top, `contents: read` + `packages: write` in the job; api by `dotnet publish -t:PublishContainer` (registry login from `docker/login-action`), web by `docker/build-push-action`; tags SHA and `main`; actions pinned by SHA | D-455 |
+| D-466 | `compose-smoke.ps1`: PostgreSQL in tmpfs (no volume), a temporary override with `RateLimiting__AnonymousPerMinute=2` for the spoofing check, always `docker compose down` without `-v`; CI job `compose-smoke` on Linux. The brief's `dotnet test --no-build -c Release` needs `--solution FinGuard.slnx` (two solution files at the root) | |
+| D-467 | Packages (R-68): `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 17.0.1 adopted (net10.0 deps 10.0.15, Npgsql 10.0.4); `CommunityToolkit.Aspire.OllamaSharp` stays 13.6.1 (17.0.0 needs `Microsoft.Extensions.AI` 11.0.0); `Aspire.Hosting.Docker` 17.0.0, aligned with `AspireVersion` | Closes R-68 |
+
+### Results
+- Preflight spike (reverted): the plain Compose publish added the Aspire dashboard (nightly image), Azure PostgreSQL outputs with a JDBC Azure plugin, a `${API_PORT}` parameter and a network without subnet; the JS `web` app failed build-only validation. All handled as above.
+- Backend `dotnet test --solution FinGuard.slnx -c Release`: 838 / 838 (821 before: +9 AppHost compose and target, +8 forwarded headers). `dotnet format --verify-no-changes` clean, Release build 0 warnings. Frontend: lint clean, 289 / 289, build ok.
+- `aspire publish` azure: identical to `main` except `ForwardedHeaders__TrustAllNetworks` in `api.bicep`. Compose publish ok.
+- `compose-smoke.ps1`: 7 / 7 PASS, "compose stack down: yes". actionlint 1.7.12 (pinned image) clean.
+- E2E (`pnpm e2e`) with `-StartAspire -DevAuth`: 18 / 18 twice.
+- No image pushed, no workflow run, no GitHub, Entra or DNS change.
+
+### Next step
+Owner: merge, then Appendix B of Brief #29 (local Compose with real sign-in, check the `images` run and the two private
+packages). FinGuard then pauses until VestAlign meets the contract; the joint briefs V1 to V3 follow.
+
 ## Delta 2026-12-04 (session 47: Brief #28 release and teardown)
 
 Branch `chore/release-and-teardown` (after #50). ADR-0021 added. Phase 5 closes; Phase 6 waits for VestAlign.
