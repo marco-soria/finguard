@@ -37,9 +37,11 @@ it is archived but reproducible (D-443).
 6. **CORS.** An empty `Cors:AllowedOrigins` is valid outside Development and allows no cross-origin caller. The Azure
    AppHost always sets the Static Web Apps origins (D-395).
 7. **Api image.** .NET SDK container support (`dotnet publish -t:PublishContainer`), base
-   `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`: non-root `app` user, port 8080, ICU and tzdata kept.
+   `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`, pinned by digest (`ContainerBaseImage`): non-root
+   `app` user, port 8080, ICU and tzdata kept.
    No Dockerfile. The Azure deploy builds the same image.
-8. **Images (D-455).** `.github/workflows/images.yml` builds both images on push to `main` and on manual dispatch
+8. **Images (D-455).** `.github/workflows/images.yml` builds both images after CI succeeded for a push to `main`
+   (`workflow_run`, the commit CI tested) and on manual dispatch
    (`platform` input, `linux/amd64` by default) and pushes `ghcr.io/<owner>/finguard-api` and `finguard-web` tagged
    with the commit SHA and `main`, never `latest`, with `GITHUB_TOKEN` (`packages: write`) only.
 9. **AI provider.** None in Compose: the template narrator writes every advisory (ADR-0014, ADR-0015). The provider for

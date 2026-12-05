@@ -29,7 +29,8 @@ docker compose --project-directory deploy/compose -f deploy/compose/docker-compo
 ## Smoke test
 `pwsh scripts/compose-smoke.ps1` builds both images, starts the stack with placeholder Entra ids and checks: the SPA
 with its CSP header, the SPA fallback, `runtime-config.json` from the environment, `/health` through web, an anonymous
-`401` and that a spoofed `X-Forwarded-For` does not change the client address the api sees. It always ends with
+`401` and that a spoofed `X-Forwarded-For` does not change the client address the api sees. It prints `docker stats`
+for the api (memory, informational). It always ends with
 `docker compose down`. CI runs it on Linux (`compose-smoke` job).
 
 ## Variables

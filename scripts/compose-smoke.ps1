@@ -105,6 +105,10 @@ try {
     $third = Get-Url '/api/v1/tenancy/me' @{ 'X-Forwarded-For' = '203.0.113.20' }
     Check 'A spoofed X-Forwarded-For does not change the client address' (
         $second.StatusCode -eq 401 -and $third.StatusCode -eq 429) "($($second.StatusCode), $($third.StatusCode))"
+
+    # Memory budget of the contract's row 12: informational, no threshold yet.
+    $apiContainer = docker compose --project-name $project @files ps --quiet api
+    docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $apiContainer
 }
 finally {
     if ($failures.Count -gt 0 -or $LASTEXITCODE -ne 0) {

@@ -60,10 +60,10 @@ size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the j
 | 8   | Partly | Logs go to stdout as plain console text (message templates, not JSON); OTLP from `OTEL_EXPORTER_OTLP_ENDPOINT`. JSON console and the telemetry backend: V3 |
 | 9   | Met | Authority and audience from env; the `access_as_user` scope is fixed in code (D-370) and the SPA's scope comes from env; `/dev/token` exists only in Development |
 | 10  | Met | `runtime-config.json` written at container start; `apiBaseUrl` empty = same origin (`/api/v1`) |
-| 11  | Partly | Non-root (web uid 101, api uid 1654), multi-stage pnpm build, web bases pinned by digest; sizes web 61 MB, api 239 MB. The api base (`aspnet:10.0-noble-chiseled-extra`) is pinned by tag, not digest: pin it in V1 |
-| 12  | Not measured | No in-process model; AI off. Measure the api's memory under the demo load and set `mem_limit` in V1 |
+| 11  | Met | Non-root (web uid 101, api uid 1654), multi-stage pnpm build, every base image pinned by digest (the api's `ContainerBaseImage` keeps the tag beside the digest); sizes web 61 MB, api 239 MB |
+| 12  | Measured, no threshold | No in-process model; AI off. `compose-smoke.ps1` prints `docker stats` for the api: about 84 MiB after startup, migrations and the smoke requests (three runs, 2026-12-05). Real load and `mem_limit`: V1 |
 | 13  | Met | Rate limits on by default (120 reads, 20 anonymous, 10 uploads per minute), upload 5 MB (nginx 6 MB envelope) |
-| 14  | Partly | `images.yml` builds and pushes SHA-tagged images on push to `main`; tests run in the separate CI workflow, not as a gate of `images.yml`. Deployment step in V3 |
+| 14  | Met | `images.yml` runs on `workflow_run` of CI, only when CI succeeded for a push to `main` in this repository, and builds the commit CI tested (SHA and `main` tags); also `workflow_dispatch`. Deployment step in V3 |
 
 ## Identity for VestAlign
 

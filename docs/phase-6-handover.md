@@ -43,7 +43,7 @@ section "FinGuard status".
 - **Two proxies**: set `TRUSTED_PROXY_CIDR` on `web` to the shared proxy's network; empty trusts nobody. The Api trusts
   only the Compose subnet (`ForwardedHeaders__KnownNetworks`). Check per-IP rate limiting with two clients (R-69).
 - **Images**: `.github/workflows/images.yml` pushes `ghcr.io/<owner>/finguard-api` and `finguard-web` (commit SHA and
-  `main`) on every push to `main`; `platform` input for V1 (`linux/amd64` default). Packages start private.
+  `main`) after CI succeeds for a push to `main`; `platform` input for V1 (`linux/amd64` default). Packages start private.
 - **Database**: one database and one login role on the shared server; pass the Npgsql connection string as
   `FINGUARD_DB_CONNECTION_STRING`. The Api migrates at startup.
 - **AI context**: off in Compose (template only). The provider and its credential are a Phase 6 decision (D-456 revised).
