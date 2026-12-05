@@ -62,6 +62,16 @@ starting Aspire: the dev server reads `public/` at start. To return to dev mode,
 aspire secret delete Entra:TenantId --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj
 Remove-Item src/frontend/finguard-web/public/runtime-config.local.json
 ```
+Agents keep both and use the dev-auth switch instead (D-446), for E2E or `/dev/token` on a machine set up for Entra:
+```powershell
+pwsh scripts/dev-session.ps1 -StartAspire -DevAuth   # development sign-in for this run only
+pwsh scripts/dev-session.ps1 -Stop                   # prints "runtime-config.local.json restored: yes"
+```
+`-DevAuth` sets `Entra__TenantId` to a single space for `aspire start` only (an empty value is deleted on Windows; the
+AppHost reads whitespace as no tenant, pinned by `DevAuthSwitchTests`) and moves `runtime-config.local.json` to
+`runtime-config.local.json.devauth-bak` while Aspire runs. A failed start restores the file at once; otherwise `-Stop`
+restores it. `-Snapshot` and `-Report` warn while the file is moved aside. User secrets are never touched. Checks:
+`pwsh scripts/dev-session.test.ps1` (a throwaway copy of the script with fake `aspire`, `docker` and `dotnet`).
 
 ### Local model (ADR-0015)
 The model is off by default (D-293). Opt in and the AppHost also starts an `ollama` container with the model

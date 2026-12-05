@@ -8,6 +8,10 @@
     -StartAspire  The only way an agent starts Aspire: `aspire start` for this repo, recorded in
                   .git/finguard-agent-processes.txt (PID, start time, branch). Prints the dashboard URL.
                   Add -WithAi to start the Ollama model too (FinGuard:Ai:Enabled=true, ADR-0015); off by default.
+                  Add -DevAuth on a machine configured for Entra (D-446): development sign-in for this run only.
+                  `Entra__TenantId` is blanked for `aspire start` only, and public/runtime-config.local.json is moved
+                  to runtime-config.local.json.devauth-bak while Aspire runs. A failed start restores it at once;
+                  otherwise -Stop restores it. User secrets are never touched.
     -Report       (default) List this repo's AppHosts, Api / ng serve / dcp processes, Playwright browsers,
                   Testcontainers and Aspire session containers, marked baseline / agent / new / unknown owner.
     -Stop         Stop agent-recorded AppHosts (any session) gracefully, then every other "new" item, then run
@@ -18,6 +22,7 @@
 .EXAMPLE
     pwsh scripts/dev-session.ps1 -Snapshot
     pwsh scripts/dev-session.ps1 -StartAspire
+    pwsh scripts/dev-session.ps1 -StartAspire -DevAuth
     pwsh scripts/dev-session.ps1 -Stop -WhatIf
 #>
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Report')]
@@ -25,6 +30,7 @@ param(
     [Parameter(ParameterSetName = 'Snapshot')][switch] $Snapshot,
     [Parameter(ParameterSetName = 'StartAspire')][switch] $StartAspire,
     [Parameter(ParameterSetName = 'StartAspire')][switch] $WithAi,
+    [Parameter(ParameterSetName = 'StartAspire')][switch] $DevAuth,
     [Parameter(ParameterSetName = 'Report')][switch] $Report,
     [Parameter(ParameterSetName = 'Stop')][switch] $Stop
 )
@@ -37,7 +43,9 @@ $GitDir = (git -C $RepoRoot rev-parse --absolute-git-dir).Trim()
 $BaselineFile = Join-Path $GitDir 'finguard-session-baseline.txt'
 $AgentFile = Join-Path $GitDir 'finguard-agent-processes.txt'
 $AppHostProject = Join-Path $RepoRoot 'src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj'
-$RepoPattern = [regex]::Escape($RepoRoot) -replace '\\\\', '[\\/]'
+$RuntimeConfig = Join-Path $RepoRoot 'src/frontend/finguard-web/public/runtime-config.local.json'
+$RuntimeConfigAside = "$RuntimeConfig.devauth-bak"
+$RepoPattern =[regex]::Escape($RepoRoot) -replace '\\\\', '[\\/]'
 # Editor helpers run from the repo (tsserver from node_modules, extension hosts): never ours to stop.
 $EditorPattern = 'node_modules[\\/]typescript[\\/]lib|[\\/]\.(cursor|vscode)[\\/]extensions|typingsInstaller'
 
@@ -160,6 +168,25 @@ function Show-Items($items) {
     }
 }
 
+# Puts runtime-config.local.json back after a -DevAuth run. Never overwrites a file the owner created meanwhile.
+function Restore-RuntimeConfig {
+    if (-not (Test-Path $RuntimeConfigAside)) { return }
+    if (Test-Path $RuntimeConfig) {
+        Write-Warning "runtime-config.local.json restored: no. Both it and $RuntimeConfigAside exist; keep the right one by hand."
+        return
+    }
+    if ($PSCmdlet.ShouldProcess($RuntimeConfigAside, 'Restore runtime-config.local.json')) {
+        Move-Item -LiteralPath $RuntimeConfigAside -Destination $RuntimeConfig
+        Write-Host 'runtime-config.local.json restored: yes'
+    }
+}
+
+function Show-DevAuthLeftover {
+    if (Test-Path $RuntimeConfigAside) {
+        Write-Warning "runtime-config.local.json is moved aside by a -DevAuth run ($RuntimeConfigAside); -Stop restores it."
+    }
+}
+
 function Stop-Pid([int] $id, [string] $label) {
     if (-not (Get-Process -Id $id -ErrorAction SilentlyContinue)) { return }
     if ($PSCmdlet.ShouldProcess("$label (PID $id)", 'Stop-Process')) {
@@ -173,6 +200,7 @@ switch ($PSCmdlet.ParameterSetName) {
         # Compare against the previous baseline first, so a leftover from an earlier session shows as unknown owner.
         $items = @(Add-Status (Get-Items))
         Show-Items $items
+        Show-DevAuthLeftover
         $lines = @("# FinGuard session baseline $(Get-Date -Format o) (never committed)")
         $lines += Get-ProcessTable |
             Where-Object { $_.Name -match '^(dotnet|node|aspire|dcp|chrome-headless-shell|chromium|FinGuard\..+)\.exe$' } |
@@ -187,26 +215,54 @@ switch ($PSCmdlet.ParameterSetName) {
     }
     'StartAspire' {
         if (-not $PSCmdlet.ShouldProcess($AppHostProject, 'aspire start')) { return }
-        # The AppHost reads FinGuard:Ai:Enabled from its environment; the process inherits this session's variables.
-        $env:FinGuard__Ai__Enabled = if ($WithAi) { 'true' } else { 'false' }
+        if ($DevAuth -and (Test-Path $RuntimeConfigAside)) {
+            throw "A previous -DevAuth run left $RuntimeConfigAside. Run -Stop first: it restores runtime-config.local.json."
+        }
+        $recorded = $false
         try {
-            $json = aspire start --apphost $AppHostProject --non-interactive --format Json 2>$null | Out-String
+            if ($DevAuth -and (Test-Path $RuntimeConfig)) {
+                # ng serve would hand the web app the owner's Entra runtime config: move it aside while Aspire runs.
+                Move-Item -LiteralPath $RuntimeConfig -Destination $RuntimeConfigAside
+                Write-Host 'runtime-config.local.json moved aside: yes (-Stop restores it)'
+            }
+            # The AppHost reads FinGuard:Ai:Enabled and Entra:TenantId from its environment, which it inherits from
+            # this session; environment variables override its user secrets.
+            $env:FinGuard__Ai__Enabled = if ($WithAi) { 'true' } else { 'false' }
+            $previousTenantId = $env:Entra__TenantId
+            if ($DevAuth) {
+                # A space, not empty: Windows deletes a variable set to '', and the secret store's tenant would win.
+                # The AppHost treats a whitespace tenant as unset (IsNullOrWhiteSpace), so the dev token issuer is
+                # used; pinned by DevAuthSwitchTests in FinGuard.AppHost.Tests.
+                $env:Entra__TenantId = ' '
+                Write-Host 'Entra__TenantId blanked for aspire start only: development sign-in'
+            }
+            try {
+                $json = aspire start --apphost $AppHostProject --non-interactive --format Json 2>$null | Out-String
+            }
+            finally {
+                Remove-Item Env:FinGuard__Ai__Enabled -ErrorAction SilentlyContinue
+                if ($null -eq $previousTenantId) { Remove-Item Env:Entra__TenantId -ErrorAction SilentlyContinue }
+                else { $env:Entra__TenantId = $previousTenantId }
+            }
+            if ($LASTEXITCODE -ne 0) { throw "aspire start failed (exit $LASTEXITCODE)." }
+            $start = ($json.Substring($json.IndexOf('{'))) | ConvertFrom-Json
+            $proc = Get-ProcessTable | Where-Object Pid -eq ([int]$start.appHostPid)
+            $branch = (git -C $RepoRoot branch --show-current).Trim()
+            if (-not (Test-Path $AgentFile)) { '# Agent-started processes (never committed)' | Set-Content $AgentFile -Encoding utf8 }
+            "P:$($proc.Pid):$($proc.Started) started=$(Get-Date -Format o) branch=$branch ai=$([bool]$WithAi) devauth=$([bool]$DevAuth) apphost=$($start.appHostPath)" |
+                Add-Content -Path $AgentFile -Encoding utf8
+            $recorded = $true
         }
         finally {
-            Remove-Item Env:FinGuard__Ai__Enabled -ErrorAction SilentlyContinue
+            # finally, not catch: Ctrl+C skips catch blocks. Until the AppHost is recorded, -Stop could not find it.
+            if (-not $recorded) { Restore-RuntimeConfig }
         }
-        if ($LASTEXITCODE -ne 0) { throw "aspire start failed (exit $LASTEXITCODE)." }
-        $start = ($json.Substring($json.IndexOf('{'))) | ConvertFrom-Json
-        $proc = Get-ProcessTable | Where-Object Pid -eq ([int]$start.appHostPid)
-        $branch = (git -C $RepoRoot branch --show-current).Trim()
-        if (-not (Test-Path $AgentFile)) { '# Agent-started processes (never committed)' | Set-Content $AgentFile -Encoding utf8 }
-        "P:$($proc.Pid):$($proc.Started) started=$(Get-Date -Format o) branch=$branch ai=$([bool]$WithAi) apphost=$($start.appHostPath)" |
-            Add-Content -Path $AgentFile -Encoding utf8
         Write-Host "AppHost PID $($start.appHostPid) recorded in $AgentFile"
         Write-Host "Dashboard: $($start.dashboardUrl)"
     }
     'Report' {
         Show-Items @(Add-Status (Get-Items))
+        Show-DevAuthLeftover
     }
     'Stop' {
         $items = @(Add-Status (Get-Items))
@@ -230,6 +286,8 @@ switch ($PSCmdlet.ParameterSetName) {
         if ($agentEntries -and $PSCmdlet.ShouldProcess($AgentFile, 'Clear stopped entries') -and -not $WhatIfPreference) {
             '# Agent-started processes (never committed)' | Set-Content $AgentFile -Encoding utf8
         }
+        # The web app is stopped: put the owner's runtime config back (a -DevAuth run moved it aside).
+        Restore-RuntimeConfig
         Start-Sleep -Seconds 3
 
         # 2. Every other item that appeared after the baseline. Unknown-owner AppHosts are left alone.

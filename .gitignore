@@ -533,3 +533,4 @@ playwright-report/
 
 # Local Entra runtime config (D-376); never committed.
 src/frontend/finguard-web/public/runtime-config.local.json
+src/frontend/finguard-web/public/runtime-config.local.json.devauth-bak
