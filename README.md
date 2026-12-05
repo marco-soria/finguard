@@ -6,12 +6,9 @@ global maximum-allocation limits per asset class (`cash`, `fixed_income`, `share
 `breached`, raises alerts near the limits and produces a rebalancing advisory: a deterministic proposal explained by
 an AI narrative. It is a portfolio project built local-first, at near-zero cost until the Azure phase.
 
-**Live demo:** [finguard.marcosoria.dev](https://finguard.marcosoria.dev) (sign up with an email one-time code).
+Live demo: offline since December 2026 (Phase 5 on Azure is archived; see the videos). It returns with Phase 6.
 
-<!-- Videos (D-434, D-435): uncomment the line below once both YouTube links exist; replace each PRODUCT_DEMO_URL and
-TECHNICAL_DEEP_DIVE_URL with the video's link. Kept commented out so the README has no broken links.
-**Videos:** [Product demo (90 s)](PRODUCT_DEMO_URL) · [Technical deep dive (5 min)](TECHNICAL_DEEP_DIVE_URL)
--->
+**Videos:** [Product demo](https://youtu.be/Cl98ECnwa0U) · [Technical deep dive](https://youtu.be/IaAAjGTLA6k)
 
 ## Status
 
@@ -23,7 +20,8 @@ TECHNICAL_DEEP_DIVE_URL with the video's link. Kept commented out so the README 
 | 3 Compliance | ✓ Done | Domain model and versioned global limit policy ([ADR-0012](docs/adr/0012-compliance-domain-model.md)), evaluation of every accepted submission with `EvaluationCompleted`, result API, result on the submission detail page, light and dark theme (one toolbar button; follows the operating system until you choose) |
 | 4 Advisory | ✓ Done | Deterministic rebalance proposal ([ADR-0013](docs/adr/0013-rebalance-engine.md)) stored with every evaluation, in `EvaluationCompleted`, the API and the detail page. Template narrative for every evaluation, validated against its facts ([ADR-0014](docs/adr/0014-advisory-narrative.md)). Optional AI context paragraph from a local model, with no figures or statuses, shown only when it passes validation ([ADR-0015](docs/adr/0015-model-narrator.md)) |
 | Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21); FG brand mark and favicon set (Brief #22) |
-| 5 Azure | In progress | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24); the web app on Azure Static Web Apps at [finguard.marcosoria.dev](https://finguard.marcosoria.dev) with CORS and security headers ([ADR-0019](docs/adr/0019-web-app-hosting.md), Brief #25); the AI context written by `gpt-5-mini` in Azure AI Foundry through the Api's managed identity, a `finguard-demo` Application Insights workbook and screenshots from Azure ([ADR-0020](docs/adr/0020-ai-context-in-azure-foundry.md), Brief #26). Next: video support and the `v1.0.0-azure` release |
+| 5 Azure | ✓ Done (archived) | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24); the web app on Azure Static Web Apps at `finguard.marcosoria.dev` with CORS and security headers ([ADR-0019](docs/adr/0019-web-app-hosting.md), Brief #25); the AI context written by `gpt-5-mini` in Azure AI Foundry through the Api's managed identity, a `finguard-demo` Application Insights workbook and screenshots from Azure ([ADR-0020](docs/adr/0020-ai-context-in-azure-foundry.md), Brief #26). Released as `v1.0.0-azure` and torn down in December 2026 ([teardown runbook](docs/runbooks/azure-teardown.md)) |
+| 6 VPS | Planned | FinGuard and VestAlign deployed together on one VPS ([ADR-0021](docs/adr/0021-phase-6-joint-vps-deployment.md), [handover](docs/phase-6-handover.md)) |
 
 Event flow today: an accepted upload publishes `SubmissionAccepted` (class totals) through the outbox in the same
 transaction, and Compliance stores its own portfolio snapshot from it ([ADR-0011](docs/adr/0011-portfolio-compliance-integration-contract.md)).
@@ -185,7 +183,9 @@ replicas the effective limit is N times the configured one.
 
 ## Azure
 
-Live demo: [https://finguard.marcosoria.dev](https://finguard.marcosoria.dev) (sign up with an email one-time code).
+Live demo: offline since December 2026 (Phase 5 on Azure is archived; see the videos). It returns with Phase 6.
+The Azure version is the release `v1.0.0-azure`; the deploy below stays reproducible with the
+[setup runbook](docs/runbooks/azure-setup.md) and is guarded by the repository variable `AZURE_DEPLOY_ENABLED`.
 
 `aspire deploy`, run by the manual CD workflow, deploys the Api from the AppHost
 ([ADR-0017](docs/adr/0017-azure-deployment.md)). It creates these resources in `rg-finguard-prod-cus` (Central US):
@@ -274,6 +274,8 @@ scripts/              dev-session.ps1 (session snapshot, Aspire start and stop),
 - [Decisions log](docs/decisions.md)
 - [CI/CD](docs/ci-cd.md)
 - [Azure setup runbook](docs/runbooks/azure-setup.md): owner steps before the first deploy
+- [Azure teardown runbook](docs/runbooks/azure-teardown.md): owner steps to remove the Phase 5 environment
+- [Phase 6 handover](docs/phase-6-handover.md): what is ready and what is open for the VPS deployment
 - [Git workflow](docs/git-workflow.md)
 - [Development environment](docs/dev-environment.md): prerequisites, shells, the local model, pinned packages,
   closing a session, resetting the dev database

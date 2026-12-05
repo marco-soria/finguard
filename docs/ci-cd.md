@@ -22,6 +22,9 @@ Dependabot (`.github/dependabot.yml`) opens weekly grouped minor/patch updates f
 A manual deploy of the Api to Azure Container Apps (ADR-0017). One-time setup: `docs/runbooks/azure-setup.md`.
 
 - **Trigger**: `workflow_dispatch` only. Nothing deploys on push during Phase 5 (D-349).
+- **Switch (D-443)**: the first job, `guard`, fails unless the repository variable `AZURE_DEPLOY_ENABLED` is exactly
+  `true`; `deploy` needs it. `guard` has no environment and no `id-token` permission. Since the Phase 5 teardown the
+  variable is `false`; re-enabling: `docs/runbooks/azure-setup.md`. Cases: `scripts/check-deploy-enabled.test.sh` (CI `infra`).
 - **Environment**: `production`, with the owner as required reviewer and `main` as the only deployment branch.
 - **Concurrency**: group `cd-production`. A second run waits; it never cancels a running deploy.
 - **Permissions**: `contents: read`, `id-token: write` (OIDC). No secrets: the environment holds identifiers only.

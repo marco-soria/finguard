@@ -99,6 +99,8 @@ jobs:
         run: az bicep build --file infra/workbook.bicep --stdout > /dev/null
       - name: Test the CD keyless check
         run: bash scripts/check-model-keyless.test.sh
+      - name: Test the CD deploy switch
+        run: bash scripts/check-deploy-enabled.test.sh
 
   ci-gate:
     if: always()

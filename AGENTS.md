@@ -101,6 +101,8 @@ Tool: `pwsh scripts/dev-session.ps1` (`-Snapshot`, `-StartAspire`, `-Report`, `-
 1. **Baseline first.** Run `-Snapshot` before any other command. Never stop a process or container from the baseline.
    If it warns about an "unknown owner" AppHost of this repo, ask the owner once whether it is theirs; do not assume.
 2. **Start Aspire only with `-StartAspire`** (records PID, start time and branch). Never plain `aspire run`/`start`.
+   Development sign-in (E2E, `/dev/token`) on a machine set up for Entra: add `-DevAuth` (D-446), never a manual
+   workaround or a change to user secrets; the Close-out then says "runtime-config.local.json restored: yes".
 3. **Close what you open.** Before the final message run `-Stop`: `aspire stop` for recorded AppHosts, then the
    remaining new processes and containers, then `dotnet build-server shutdown`. Never remove Docker volumes.
 4. **Close-out block** at the end of the final message, per branch: what was stopped and "Still running: none" (or
