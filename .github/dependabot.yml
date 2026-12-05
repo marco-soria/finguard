@@ -49,3 +49,8 @@ updates:
     groups:
       web-images:
         patterns: ["*"]
+    ignore:
+      # Node stays on the LTS line in package.json's engines; a new LTS major is adopted in a dedicated brief
+      # (Node 25 is not LTS and no longer ships corepack, which the build stage needs).
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
