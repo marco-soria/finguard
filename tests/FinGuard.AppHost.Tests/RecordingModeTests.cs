@@ -38,7 +38,9 @@ public sealed class RecordingModeTests
 
     private static async Task<DistributedApplication> BuildPublishModelAsync(string? minReplicas)
     {
-        string[] args = minReplicas is null ? ["--operation", "publish"] : ["--operation", "publish", $"Deploy:MinReplicas={minReplicas}"];
+        string[] args = minReplicas is null
+            ? ["--operation", "publish", "Deploy:Target=azure"]
+            : ["--operation", "publish", "Deploy:Target=azure", $"Deploy:MinReplicas={minReplicas}"];
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.FinGuard_AppHost>(
             args, TestContext.Current.CancellationToken);
         return await builder.BuildAsync(TestContext.Current.CancellationToken);

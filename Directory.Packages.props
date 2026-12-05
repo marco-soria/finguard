@@ -4,9 +4,9 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- Resolved on 2026-11-24 on NuGet. Stable versions only. -->
     <AspireVersion>17.0.0</AspireVersion>
-    <!-- No stable 17.x yet (only 17.0.0-preview.1); 13.6.5 has no Aspire dependencies. Move to AspireVersion when
-         17.x stable ships (R-45, checked by hand in each phase's majors review). -->
-    <AspireNpgsqlEfVersion>13.6.5</AspireNpgsqlEfVersion>
+    <!-- The only stable 17.x is 17.0.1 (17.0.0 was preview only); its net10.0 dependencies stay on 10.0.x and it has
+         no Aspire.Hosting dependency, so it works beside AspireVersion 17.0.0 (R-45, R-68). -->
+    <AspireNpgsqlEfVersion>17.0.1</AspireNpgsqlEfVersion>
     <!-- 17.0.0 needs Microsoft.Extensions.AI >= 11.0.0, which pulls .NET 11 abstractions into net10.0; 13.6.1 needs
          >= 10.6.0 and has no Aspire dependencies. Move to AspireVersion with the move to .NET 11 (R-51, D-290). -->
     <OllamaClientVersion>13.6.1</OllamaClientVersion>
@@ -20,6 +20,8 @@
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="$(AspireVersion)" />
+    <!-- Docker Compose publish target (ADR-0022, D-454). -->
+    <PackageVersion Include="Aspire.Hosting.Docker" Version="$(AspireVersion)" />
     <!-- Azure publish model (ADR-0017): Container Apps, PostgreSQL flexible server, Application Insights, Key Vault. -->
     <PackageVersion Include="Aspire.Hosting.Azure.AppContainers" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.Azure.ApplicationInsights" Version="$(AspireVersion)" />

@@ -14,7 +14,7 @@ public sealed class EntraParameterTrimmingTests
     {
         var ct = TestContext.Current.CancellationToken;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.FinGuard_AppHost>(
-            ["--operation", "publish", $"Entra:ApiClientId={ApiClientId}\r\n", "Spa:Origins=https://finguard.example\r\n"],
+            ["--operation", "publish", "Deploy:Target=azure", $"Entra:ApiClientId={ApiClientId}\r\n", "Spa:Origins=https://finguard.example\r\n"],
             ct);
         await using var app = await builder.BuildAsync(ct);
         var parameters = app.Services.GetRequiredService<DistributedApplicationModel>().Resources.OfType<ParameterResource>();
