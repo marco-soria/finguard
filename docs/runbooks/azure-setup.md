@@ -1,5 +1,9 @@
 # Azure setup runbook (owner, about 30 minutes)
 
+> **Archived; reproducible.** The Phase 5 environment was torn down in December 2026 with
+> [azure-teardown.md](azure-teardown.md) (D-444); the Azure version is the release `v1.0.0-azure`. The steps below
+> still recreate it. The CD refuses to run until you re-enable it: see "Re-enabling the Azure deploy" at the end.
+
 One-time setup before the first deploy (ADR-0017). Done in the Azure portal and on GitHub. Nothing here costs money
 by itself. Agents never run these steps, never sign in to Azure and never run `aspire deploy`.
 
@@ -236,3 +240,17 @@ Cognitive Services OpenAI User on it. Nothing to configure: no key, no variable.
 
 The 10 USD budget alert covers the registry with room to spare. Delete the resource group when the videos are done
 (D-280).
+
+## Re-enabling the Azure deploy
+Since the Phase 5 teardown, the first CD job (`guard`) fails with "The Azure deploy is disabled" unless the
+**repository** variable `AZURE_DEPLOY_ENABLED` is exactly `true` (lowercase, no spaces; D-443). It stops before the
+`production` environment, so a blocked run uses no Azure credential.
+1. Run steps 0 to 9 again: the teardown removed the resource group, the deploy identity and its subscription role.
+   Its federated credential, its ids and the GitHub variables `AZURE_CLIENT_ID` and `AZURE_TENANT_ID` change.
+2. Check the model in step 12 is still deployable: `gpt-5-mini` `2025-08-07` retires on 2027-02-06 (ADR-0020).
+3. `gh variable set AZURE_DEPLOY_ENABLED --body true`, then run CD (step 10) and step 11 (DNS and Entra redirect URIs).
+4. When you are done, `gh variable set AZURE_DEPLOY_ENABLED --body false` and follow
+   [azure-teardown.md](azure-teardown.md) again.
+
+The switch has cases in `scripts/check-deploy-enabled.test.sh`, run by CI; to try it by hand:
+`bash scripts/check-deploy-enabled.sh false` (exit 1) and `bash scripts/check-deploy-enabled.sh true` (exit 0).

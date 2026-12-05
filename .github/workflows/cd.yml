@@ -32,7 +32,23 @@ env:
   WEB_DIST: src/frontend/finguard-web/dist/finguard-web/browser
 
 jobs:
+  # Phase 5 was torn down (D-443, D-444): nothing deploys unless the repository variable AZURE_DEPLOY_ENABLED is exactly
+  # "true". No environment and no token permissions, so a blocked run never touches Azure or the production secrets.
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the Azure deploy is enabled
+        env:
+          AZURE_DEPLOY_ENABLED: ${{ vars.AZURE_DEPLOY_ENABLED }}
+        # Cases in scripts/check-deploy-enabled.test.sh, run by CI.
+        run: bash scripts/check-deploy-enabled.sh "$AZURE_DEPLOY_ENABLED"
+
   deploy:
+    needs: guard
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 60
