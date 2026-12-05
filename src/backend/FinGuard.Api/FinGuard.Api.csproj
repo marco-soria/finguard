@@ -1,5 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- SDK container (ADR-0022): `dotnet publish /t:PublishContainer`, no Dockerfile. Chiseled Ubuntu with ICU and tzdata
+       ("extra", so culture and time-zone behaviour match the default image); non-root `app` user, port 8080. -->
+  <PropertyGroup>
+    <ContainerFamily>noble-chiseled-extra</ContainerFamily>
+    <ContainerRepository>finguard-api</ContainerRepository>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Aspire.Azure.Npgsql" />
     <PackageReference Include="Dapper" />

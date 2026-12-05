@@ -1,0 +1,97 @@
+name: images
+
+# Builds the api and web images and pushes them to GHCR (ADR-0021, ADR-0022, D-455). Tags: the commit SHA and `main`;
+# never `latest`. Only GITHUB_TOKEN. The architecture is an input until the VPS is chosen (V1).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform of both images
+        type: choice
+        options: [linux/amd64, linux/arm64]
+        default: linux/amd64
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PLATFORM: ${{ inputs.platform || 'linux/amd64' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Image names
+        id: names
+        # GHCR repository names must be lowercase.
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          case "$PLATFORM" in
+            linux/amd64) rid=linux-x64 ;;
+            linux/arm64) rid=linux-arm64 ;;
+            *) echo "::error::Unsupported platform."; exit 1 ;;
+          esac
+          {
+            echo "api=ghcr.io/${owner}/finguard-api"
+            echo "web=ghcr.io/${owner}/finguard-web"
+            echo "rid=${rid}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the api image (SDK container)
+        env:
+          REPOSITORY: ${{ steps.names.outputs.api }}
+          RID: ${{ steps.names.outputs.rid }}
+        # The SDK reads the registry login from the Docker config written by docker/login-action.
+        run: >-
+          dotnet publish src/backend/FinGuard.Api/FinGuard.Api.csproj -c Release -t:PublishContainer
+          -p:ContainerRuntimeIdentifier="$RID"
+          -p:ContainerRegistry=ghcr.io
+          -p:ContainerRepository="${REPOSITORY#ghcr.io/}"
+          -p:ContainerImageTags="\"${GITHUB_SHA};main\""
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: env.PLATFORM != 'linux/amd64'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push the web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: src/frontend/finguard-web
+          platforms: ${{ env.PLATFORM }}
+          push: true
+          provenance: false
+          tags: |
+            ${{ steps.names.outputs.web }}:${{ github.sha }}
+            ${{ steps.names.outputs.web }}:main
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Summary
+        env:
+          API: ${{ steps.names.outputs.api }}
+          WEB: ${{ steps.names.outputs.web }}
+        run: |
+          {
+            echo "### Images (${PLATFORM})"
+            echo "- \`${API}:${GITHUB_SHA}\`"
+            echo "- \`${WEB}:${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
