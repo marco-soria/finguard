@@ -3,6 +3,25 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-04 (session 47: Brief #28 release and teardown)
+
+Branch `chore/release-and-teardown` (after #50). ADR-0021 added. Phase 5 closes; Phase 6 waits for VestAlign.
+
+### Planning decisions (session 45: Phase 5 close)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-442 | Videos published on YouTube and linked from the README and marcosoria.dev | D-435 |
+| D-443 | Release `v1.0.0-azure` marks the Azure version; the Azure deploy stays in `main`, guarded by `AZURE_DEPLOY_ENABLED` | D-399 |
+| D-444 | Phase 5 environment torn down by the owner with `azure-teardown.md`; `rg-finguard-shared-cus` and the Entra tenant are kept | |
+| D-445 | Phase 6 deploys FinGuard and VestAlign together on one VPS (ADR-0021); FinGuard stays offline until then | Planning chat |
+| D-446 | `dev-session.ps1 -DevAuth` is the only supported way for agents to run dev-auth mode on a machine configured for Entra | #27 |
+
+### Risks and flags
+| ID | Risk | Notes |
+| --- | --- | --- |
+| R-67 | Model call not correlated with the upload trace in Azure; revisit with the Phase 6 telemetry setup | |
+| R-68 | Stable `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 17.0.1 and `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 now exist (NuGet, 2026-12-04). Revisit the R-45 / R-51 pins in the next brief, checking the `Microsoft.Extensions.*` 11 dependency first | Owner adjustment |
+
 ## Delta 2026-12-01 (session 46: Brief #27 recording readiness)
 
 Branch `feat/recording-readiness` (after #49). ADR-0015 amended (prompt v3).

@@ -25,3 +25,4 @@ ADR to change its meaning: add a new one that supersedes it.
 | [0018](0018-identity-entra-external-id.md) | Identity: Entra External ID, scope check, self-service onboarding | Accepted |
 | [0019](0019-web-app-hosting.md) | Web app hosting: Static Web Apps, CORS and security headers | Accepted |
 | [0020](0020-ai-context-in-azure-foundry.md) | AI context in Azure: Foundry model with managed identity | Accepted |
+| [0021](0021-phase-6-joint-vps-deployment.md) | Phase 6: joint VPS deployment with VestAlign | Accepted |
