@@ -32,6 +32,8 @@ FinGuard side: see "Ready for the VPS (Brief #29)" below.
 - **Manual checks**: `docs/testing/manual-smoke.md` is meant for the VPS too; its VPS steps are not written yet.
 
 ## Ready for the VPS (Brief #29, [ADR-0022](adr/0022-compose-deployment-shape.md))
+FinGuard against the joint contract's rows 1–14: [vps-joint-deploy-contract.md](vps-joint-deploy-contract.md),
+section "FinGuard status".
 - **Compose output**: `aspire publish` with `Deploy:Target=compose` writes `deploy/compose/docker-compose.yaml`
   (`scripts/compose-publish.ps1`): `api` (no host port) and `web` (the only published port) on the subnet
   `10.89.0.0/24`, no database service, no dashboard. Variables: `deploy/compose/.env.example` and its README.

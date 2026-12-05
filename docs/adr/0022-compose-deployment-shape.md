@@ -6,7 +6,7 @@
 
 ## Context
 Phase 6 runs FinGuard and VestAlign on one VPS with Docker Compose, one shared reverse proxy and one shared PostgreSQL
-server (ADR-0021). The joint deployment contract (v2) asks each app for one entry container, configuration by
+server (ADR-0021). The joint deployment contract ([vps-joint-deploy-contract.md](../vps-joint-deploy-contract.md)) asks each app for one entry container, configuration by
 environment variables only, and images from a registry. FinGuard's Azure path (ADR-0017 to ADR-0020) must keep working:
 it is archived but reproducible (D-443).
 
