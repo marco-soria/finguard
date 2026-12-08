@@ -3,6 +3,39 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-08 (session 51: course notes review; Brief #31 release verification, joint contract v5)
+
+Branch `feat/release-verification` (after #60). ADR-0022 item 8 amended (build once, `linux/amd64` only). Joint
+contract v5 (rows 15–16, Dokploy memory note).
+
+### Planning decisions (session 51: course notes review)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-481 | Release verification: full SHA baked into images; `/version.json` (entry) and `/api/v1/version` (api); deploy verified by SHA + readiness | Contract row 15 |
+| D-482 | Build once: the published images are exactly the smoke-tested ones; immutable full-SHA tags, digests recorded | Contract row 16 |
+| D-483 | The owner's course notes (`notasvps/`, Project only) are the reference for V1–V3; the FinGuard planning project adapts them; VestAlign receives only the contract | |
+| D-484 | Dokploy domains through its Domains tab (it injects the Traefik labels and `dokploy-network`), auto-deploy off; deploys triggered by CI through Dokploy's private API over Tailscale (`tag:ci` limited to port 3000) | Notes 06–10 |
+| D-485 | Shared PostgreSQL runs as a Dokploy Compose service so Dokploy's built-in backups to R2 cover each database; plus Dokploy Web Server backups with the encryption key | Notes 11–12; closes an open item |
+| R-71 | The reference setup relies on a provider firewall because Docker-published ports can bypass UFW; confirm in V1 that netcup offers one, otherwise block port 3000 and others before Dokploy starts | V1 preflight |
+| R-72 | Dokploy idle memory: ~1.5 GB per the course versus ~0.4 GB in VestAlign's estimate; measure in V1 | |
+
+### Execution decisions (owner answers to the plan)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-486 | The api's SHA is the MSBuild property `FinGuardSha` (default `dev`) compiled in as `AssemblyMetadata`, not `SourceRevisionId` (SourceLink fills that from git, so local builds would not say `dev`); the SDK's own revision label is off and `ContainerLabel` sets `org.opencontainers.image.revision`. Both images refuse any value but 40 lowercase hex or `dev` at build time | `FinGuard.Api.csproj`, web `Dockerfile` |
+| D-487 | `GET /api/v1/version` is mapped in the Api composition root (`Versioning/`, as `.gitignore` ignores `Release/` folders), anonymous, under the global anonymous limiter, `no-store`, with a 429 problem response in the OpenAPI document. The compose smoke's anonymous limit goes from 2 to 3 because the version check uses one permit | |
+| D-488 | Exists check (owner): `scripts/ghcr-tag-state.sh` classifies `docker buildx imagetools inspect`: success = exists, `ERROR: <ref>: not found` or `manifest unknown` = missing, anything else fails the job; cases in `ghcr-tag-state.test.sh`, run by CI's infra job. Both tags exist: no build, `main` moved. Either missing: both built and smoke-tested, only missing full-SHA tags pushed. `main` is moved registry-side with `imagetools create` to the full-SHA digest and checked equal | `images.yml` |
+| D-489 | Images are `linux/amd64` only (owner, D-473): the `platform` input and `setup-qemu-action` are removed | |
+| R-73 | The first real `images.yml` run is unverified: the not-found message for a GHCR package that does not exist yet, read with `GITHUB_TOKEN`, was only checked against Docker Hub (`ERROR: <ref>: not found`). A different message fails closed; the owner watches the first run after merge | PR body |
+
+### Results
+- Preflight: NuGet `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 17.0.1 (already adopted), `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 still needs `Microsoft.Extensions.AI` 11; nothing upgraded.
+- Backend `dotnet test --solution FinGuard.slnx -c Release`: 865 / 865 (+3 `VersionTests`: exact `{"sha":"dev"}` with `no-store`, anonymous in Production, 429 over the anonymous limit); `dotnet format --verify-no-changes` clean, Release build 0 warnings; OpenAPI snapshot updated (`GetVersion`, `VersionResponse`).
+- Frontend: lint clean, 292 / 292, build ok. E2E (`pnpm e2e`, `-StartAspire -DevAuth`): 18 / 18 twice. `GET /api/v1/version` under Aspire: `{"sha":"dev"}`, `no-store`.
+- `compose-smoke.ps1` (local, `dev`): 12 / 12 PASS (new: both version endpoints and both revision labels), compose stack down.
+- `images.yml` dry run (nothing pushed): api built as in the workflow with `-p:FinGuardSha=<40 hex>`, web with `--build-arg`, then `compose-smoke.ps1 -ApiImage -WebImage -Sha` on those exact images: 12 / 12 PASS; with a different `-Sha` the four version checks FAIL and the script exits 1, so the push step never runs. A bad SHA fails both builds. `ghcr-tag-state.test.sh` 9 / 9; actionlint (pinned image) clean.
+- `phase-6-handover.md`: the catalog line now records the owner review in #60; the Images row records build once.
+
 ## Delta 2026-12-07 (session 49: Brief #30 precomputed AI context, joint contract v4)
 
 Branch `feat/precomputed-context` (after #58). ADR-0023 added; ADR-0006 and ADR-0015 amended (provider list); ADR-0020

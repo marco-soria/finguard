@@ -7,7 +7,21 @@
   <PropertyGroup>
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:34effe1dcde0312696c4d45bcb8782f8b3f8dbc7b05510e4c80b3d7ba23252b6</ContainerBaseImage>
     <ContainerRepository>finguard-api</ContainerRepository>
+    <!-- Release verification (D-481): the full commit SHA, passed by CI as -p:FinGuardSha=<40 hex>; "dev" locally.
+         Served by /api/v1/version and set as the revision label (the SDK's own label would take SourceLink's git SHA). -->
+    <FinGuardSha Condition="'$(FinGuardSha)' == ''">dev</FinGuardSha>
+    <ContainerGenerateLabelsImageRevision>false</ContainerGenerateLabelsImageRevision>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="FinGuardSha" Value="$(FinGuardSha)" />
+    <ContainerLabel Include="org.opencontainers.image.revision" Value="$(FinGuardSha)" />
+  </ItemGroup>
+
+  <Target Name="ValidateFinGuardSha" BeforeTargets="BeforeBuild">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(FinGuardSha)', '^([0-9a-f]{40}|dev)$'))"
+           Text="FinGuardSha must be a full lowercase 40-character commit SHA or dev." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Aspire.Azure.Npgsql" />

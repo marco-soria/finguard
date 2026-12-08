@@ -1,20 +1,15 @@
 name: images
 
-# Builds the api and web images and pushes them to GHCR (ADR-0021, ADR-0022, D-455). Tags: the commit SHA and `main`;
-# never `latest`. Only GITHUB_TOKEN. The architecture is an input until the VPS is chosen (V1).
-# Runs only after the CI workflow succeeded for a push to main, on the commit CI tested; or by hand.
+# Builds the api and web images once, smoke-tests those exact images, then pushes them to GHCR (ADR-0021, ADR-0022,
+# D-455, D-482). Tags: the full commit SHA (immutable, never overwritten) and `main`; never `latest`. linux/amd64 only
+# (D-473). Only GITHUB_TOKEN. Runs only after the CI workflow succeeded for a push to main, on the commit CI tested; or
+# by hand.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
-    inputs:
-      platform:
-        description: Target platform of both images
-        type: choice
-        options: [linux/amd64, linux/arm64]
-        default: linux/amd64
 
 concurrency:
   group: images-${{ github.ref }}
@@ -36,31 +31,21 @@ jobs:
       contents: read
       packages: write
     env:
-      PLATFORM: ${{ inputs.platform || 'linux/amd64' }}
       # The commit CI tested (workflow_run runs on the default branch's latest commit otherwise).
       IMAGE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.IMAGE_SHA }}
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
 
       - name: Image names
         id: names
         # GHCR repository names must be lowercase.
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
-          case "$PLATFORM" in
-            linux/amd64) rid=linux-x64 ;;
-            linux/arm64) rid=linux-arm64 ;;
-            *) echo "::error::Unsupported platform."; exit 1 ;;
-          esac
           {
             echo "api=ghcr.io/${owner}/finguard-api"
             echo "web=ghcr.io/${owner}/finguard-web"
-            echo "rid=${rid}"
           } >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -68,44 +53,95 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push the api image (SDK container)
-        env:
-          REPOSITORY: ${{ steps.names.outputs.api }}
-          RID: ${{ steps.names.outputs.rid }}
-        # The SDK reads the registry login from the Docker config written by docker/login-action.
-        run: >-
-          dotnet publish src/backend/FinGuard.Api/FinGuard.Api.csproj -c Release -t:PublishContainer
-          -p:ContainerRuntimeIdentifier="$RID"
-          -p:ContainerRegistry=ghcr.io
-          -p:ContainerRepository="${REPOSITORY#ghcr.io/}"
-          -p:ContainerImageTags="\"${IMAGE_SHA};main\""
-
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: env.PLATFORM != 'linux/amd64'
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Build and push the web image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: src/frontend/finguard-web
-          platforms: ${{ env.PLATFORM }}
-          push: true
-          provenance: false
-          tags: |
-            ${{ steps.names.outputs.web }}:${{ env.IMAGE_SHA }}
-            ${{ steps.names.outputs.web }}:main
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ env.IMAGE_SHA }}
-
-      - name: Summary
+      - name: Existing full-SHA tags
+        id: existing
+        # An existing tag is reused, never overwritten; a registry error fails the job (cases in
+        # scripts/ghcr-tag-state.test.sh, run by CI).
         env:
           API: ${{ steps.names.outputs.api }}
           WEB: ${{ steps.names.outputs.web }}
         run: |
+          api=$(bash scripts/ghcr-tag-state.sh "${API}:${IMAGE_SHA}")
+          web=$(bash scripts/ghcr-tag-state.sh "${WEB}:${IMAGE_SHA}")
+          echo "api: ${api}, web: ${web}"
           {
-            echo "### Images (${PLATFORM})"
-            echo "- \`${API}:${IMAGE_SHA}\`"
-            echo "- \`${WEB}:${IMAGE_SHA}\`"
+            echo "api=${api}"
+            echo "web=${web}"
+            echo "build=$([ "$api" = exists ] && [ "$web" = exists ] && echo false || echo true)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Build once: both images go to the local Docker engine only; the smoke and the push use these exact images.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.existing.outputs.build == 'true'
+        with:
+          global-json-file: global.json
+      - name: Build the api image (SDK container, local)
+        if: steps.existing.outputs.build == 'true'
+        env:
+          API: ${{ steps.names.outputs.api }}
+        run: |
+          dotnet publish src/backend/FinGuard.Api/FinGuard.Api.csproj -c Release -t:PublishContainer \
+            -p:ContainerRuntimeIdentifier=linux-x64 \
+            -p:ContainerRepository=finguard-api \
+            -p:ContainerImageTags="$IMAGE_SHA" \
+            -p:FinGuardSha="$IMAGE_SHA"
+          docker tag "finguard-api:${IMAGE_SHA}" "${API}:${IMAGE_SHA}"
+      - name: Build the web image (local)
+        if: steps.existing.outputs.build == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: src/frontend/finguard-web
+          platforms: linux/amd64
+          load: true
+          push: false
+          provenance: false
+          build-args: |
+            FINGUARD_SHA=${{ env.IMAGE_SHA }}
+          tags: ${{ steps.names.outputs.web }}:${{ env.IMAGE_SHA }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.IMAGE_SHA }}
+
+      - name: Compose smoke of the built images (health, entry, version)
+        if: steps.existing.outputs.build == 'true'
+        shell: pwsh
+        env:
+          API: ${{ steps.names.outputs.api }}
+          WEB: ${{ steps.names.outputs.web }}
+        run: ./scripts/compose-smoke.ps1 -ApiImage "${env:API}:${env:IMAGE_SHA}" -WebImage "${env:WEB}:${env:IMAGE_SHA}" -Sha $env:IMAGE_SHA
+
+      # Only after a green smoke: the full-SHA tag of each image that was missing, then `main` moved registry-side to
+      # the full-SHA digest (no rebuild, no re-push).
+      - name: Push the full-SHA tags
+        if: steps.existing.outputs.build == 'true'
+        env:
+          API: ${{ steps.names.outputs.api }}
+          WEB: ${{ steps.names.outputs.web }}
+          API_STATE: ${{ steps.existing.outputs.api }}
+          WEB_STATE: ${{ steps.existing.outputs.web }}
+        run: |
+          if [ "$API_STATE" = missing ]; then docker push "${API}:${IMAGE_SHA}"; fi
+          if [ "$WEB_STATE" = missing ]; then docker push "${WEB}:${IMAGE_SHA}"; fi
+
+      - name: Move main and record the digests
+        env:
+          API: ${{ steps.names.outputs.api }}
+          WEB: ${{ steps.names.outputs.web }}
+          REUSED: ${{ steps.existing.outputs.build == 'false' }}
+        run: |
+          {
+            echo "### Images (linux/amd64)"
+            if [ "$REUSED" = true ]; then echo "Both full-SHA tags already existed: reused, not rebuilt."; fi
           } >> "$GITHUB_STEP_SUMMARY"
+          for image in "$API" "$WEB"; do
+            digest=$(docker buildx imagetools inspect "${image}:${IMAGE_SHA}" --format '{{.Manifest.Digest}}')
+            docker buildx imagetools create --tag "${image}:main" "${image}@${digest}"
+            moved=$(docker buildx imagetools inspect "${image}:main" --format '{{.Manifest.Digest}}')
+            if [ "$moved" != "$digest" ]; then
+              echo "::error::${image}:main is ${moved}, expected ${digest}."
+              exit 1
+            fi
+            echo "- \`${image}:${IMAGE_SHA}\` (also \`main\`): \`${digest}\`" >> "$GITHUB_STEP_SUMMARY"
+          done

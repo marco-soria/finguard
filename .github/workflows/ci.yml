@@ -79,7 +79,10 @@ jobs:
           global-json-file: global.json
       - name: Compose smoke
         shell: pwsh
-        run: ./scripts/compose-smoke.ps1
+        # The build's SHA, so the version checks are the same as in images.yml (D-481).
+        env:
+          SHA: ${{ github.sha }}
+        run: ./scripts/compose-smoke.ps1 -Sha $env:SHA
 
   frontend:
     needs: detect
@@ -118,6 +121,8 @@ jobs:
         run: bash scripts/check-model-keyless.test.sh
       - name: Test the CD deploy switch
         run: bash scripts/check-deploy-enabled.test.sh
+      - name: Test the images exists check
+        run: bash scripts/ghcr-tag-state.test.sh
 
   ci-gate:
     if: always()

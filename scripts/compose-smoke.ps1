@@ -2,11 +2,18 @@
 # Compose smoke test (ADR-0022): builds both images, starts deploy/compose/docker-compose.yaml with compose.local.yml
 # (PostgreSQL 18 in tmpfs) and checks the entry container from the host. Always ends with `docker compose down`, without
 # -v: the stack creates no volume. Runs on Windows and on Linux CI runners. Placeholder Entra ids only.
+# images.yml passes -ApiImage, -WebImage and -Sha: it smoke-tests the exact images it then publishes (D-482).
 [CmdletBinding()]
 param(
     # Reuse finguard-api:smoke and finguard-web:smoke from an earlier run.
     [switch] $SkipBuild,
-    [int] $WebPort = 18080
+    [int] $WebPort = 18080,
+    # The commit SHA baked into the images and expected from both version endpoints (D-481); "dev" for local builds.
+    [ValidatePattern('^([0-9a-f]{40}|dev)$')]
+    [string] $Sha = 'dev',
+    # Existing local images to test instead of building (both or neither).
+    [string] $ApiImage,
+    [string] $WebImage
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -33,27 +40,36 @@ function Get-Url([string] $path, [hashtable] $headers = @{}) {
     return $response
 }
 
-if (-not $SkipBuild) {
-    Invoke-Native 'web image build' { docker build --tag finguard-web:smoke (Join-Path $root 'src/frontend/finguard-web') }
+if ([bool]$ApiImage -ne [bool]$WebImage) { throw 'Pass both -ApiImage and -WebImage, or neither.' }
+$given = [bool]$ApiImage
+if (-not $given) {
+    $ApiImage = 'finguard-api:smoke'
+    $WebImage = 'finguard-web:smoke'
+}
+if (-not $given -and -not $SkipBuild) {
+    Invoke-Native 'web image build' {
+        docker build --build-arg "FINGUARD_SHA=$Sha" --tag $WebImage (Join-Path $root 'src/frontend/finguard-web')
+    }
     Invoke-Native 'api image build' {
         dotnet publish (Join-Path $root 'src/backend/FinGuard.Api/FinGuard.Api.csproj') -c Release -t:PublishContainer `
-            -p:ContainerRuntimeIdentifier=linux-x64 -p:ContainerImageTags=smoke
+            -p:ContainerRuntimeIdentifier=linux-x64 -p:ContainerImageTags=smoke "-p:FinGuardSha=$Sha"
     }
 }
 
-# Smoke-only override: two anonymous requests per minute, so the third shows which client address the api saw.
+# Smoke-only override: three anonymous requests per minute (the version check uses one), so the fourth shows which
+# client address the api saw.
 $override = Join-Path ([System.IO.Path]::GetTempPath()) "finguard-smoke-$([guid]::NewGuid().ToString('N')).yml"
 Set-Content -Path $override -Value @"
 services:
   api:
     environment:
-      RateLimiting__AnonymousPerMinute: "2"
+      RateLimiting__AnonymousPerMinute: "3"
 "@
 
 $password = [guid]::NewGuid().ToString('N')
 $variables = @{
-    API_IMAGE                     = 'finguard-api:smoke'
-    WEB_IMAGE                     = 'finguard-web:smoke'
+    API_IMAGE                     = $ApiImage
+    WEB_IMAGE                     = $WebImage
     WEB_PORT                      = "$WebPort"
     LOCAL_POSTGRES_PASSWORD       = $password
     FINGUARD_DB_CONNECTION_STRING = "Host=postgres;Database=finguard;Username=finguard;Password=$password"
@@ -88,6 +104,20 @@ try {
     Check 'GET / serves the SPA' ($index.StatusCode -eq 200 -and $index.Content -match '<app-root')
     Check 'GET / has the CSP header' ($csp -match "frame-ancestors 'none'" -and $csp -match "connect-src 'self' https://\*\.ciamlogin\.com;")
 
+    # Release verification (D-481): both version endpoints and both image labels carry the build's SHA.
+    $webVersion = Get-Url '/version.json'
+    Check "GET /version.json is $Sha, no-store" (
+        $webVersion.StatusCode -eq 200 -and ($webVersion.Content | ConvertFrom-Json).sha -ceq $Sha -and
+        [string]$webVersion.Headers['Cache-Control'] -eq 'no-store') "($($webVersion.StatusCode))"
+    $apiVersion = Get-Url '/api/v1/version'
+    Check "GET /api/v1/version is $Sha, no-store" (
+        $apiVersion.StatusCode -eq 200 -and ($apiVersion.Content | ConvertFrom-Json).sha -ceq $Sha -and
+        [string]$apiVersion.Headers['Cache-Control'] -eq 'no-store') "($($apiVersion.StatusCode))"
+    foreach ($image in $ApiImage, $WebImage) {
+        $revision = docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' $image
+        Check "$image has revision label $Sha" ($LASTEXITCODE -eq 0 -and $revision -ceq $Sha) "($revision)"
+    }
+
     $route = Get-Url '/submissions/some-client-route'
     Check 'A client-side route falls back to index.html' ($route.StatusCode -eq 200 -and $route.Content -match '<app-root')
 
@@ -97,8 +127,9 @@ try {
         $config.auth.authority -eq 'https://example.ciamlogin.com/00000000-0000-4000-8000-0000000000e1' -and
         $config.auth.apiScope -eq 'api://00000000-0000-4000-8000-0000000000a1/access_as_user')
 
-    # Anonymous limit 2 per minute. With TRUSTED_PROXY_CIDR empty the entry container replaces X-Forwarded-For with the
-    # TCP peer, so different spoofed values still share one partition: the third request is 429 (R-69).
+    # Anonymous limit 3 per minute, one already used by /api/v1/version. With TRUSTED_PROXY_CIDR empty the entry
+    # container replaces X-Forwarded-For with the TCP peer, so different spoofed values still share one partition: the
+    # third request here is 429 (R-69).
     $first = Get-Url '/api/v1/tenancy/me'
     Check 'Anonymous protected endpoint is 401' ($first.StatusCode -eq 401) "($($first.StatusCode))"
     $second = Get-Url '/api/v1/tenancy/me' @{ 'X-Forwarded-For' = '203.0.113.10' }

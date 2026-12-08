@@ -6,6 +6,38 @@
     "version": "v1"
   },
   "paths": {
+    "/api/v1/version": {
+      "get": {
+        "tags": [
+          "Release"
+        ],
+        "summary": "Release version",
+        "description": "Anonymous. The full commit SHA this api was built from, or \u0022dev\u0022 for a local build.",
+        "operationId": "GetVersion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/dev/token": {
       "post": {
         "tags": [
@@ -1229,6 +1261,17 @@
             "type": "boolean"
           }
         }
+      },
+      "VersionResponse": {
+        "required": [
+          "sha"
+        ],
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1246,6 +1289,9 @@
     }
   ],
   "tags": [
+    {
+      "name": "Release"
+    },
     {
       "name": "Development"
     },

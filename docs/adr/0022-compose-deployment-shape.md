@@ -41,9 +41,11 @@ it is archived but reproducible (D-443).
    `app` user, port 8080, ICU and tzdata kept.
    No Dockerfile. The Azure deploy builds the same image.
 8. **Images (D-455).** `.github/workflows/images.yml` builds both images after CI succeeded for a push to `main`
-   (`workflow_run`, the commit CI tested) and on manual dispatch
-   (`platform` input, `linux/amd64` by default) and pushes `ghcr.io/<owner>/finguard-api` and `finguard-web` tagged
-   with the commit SHA and `main`, never `latest`, with `GITHUB_TOKEN` (`packages: write`) only.
+   (`workflow_run`, the commit CI tested) and on manual dispatch, `linux/amd64` only (D-473), and pushes
+   `ghcr.io/<owner>/finguard-api` and `finguard-web` tagged with the full commit SHA and `main`, never `latest`, with
+   `GITHUB_TOKEN` (`packages: write`) only. Build once (D-482): each image is built once into the runner's engine,
+   `scripts/compose-smoke.ps1` tests those exact images (including the version endpoints of D-481), and only then is the
+   full-SHA tag pushed and `main` moved to the same digest. An existing full-SHA tag is reused, never overwritten.
 9. **AI provider.** None in Compose: the template narrator writes every advisory (ADR-0014, ADR-0015). The provider for
    non-Azure hosts, and any credential it needs, is chosen in Phase 6 with the vendor (D-456 revised); ADR-0020's
    no-keys rule is unchanged.
