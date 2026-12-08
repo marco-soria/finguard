@@ -112,8 +112,7 @@ jobs:
           WEB: ${{ steps.names.outputs.web }}
         run: ./scripts/compose-smoke.ps1 -ApiImage "${env:API}:${env:IMAGE_SHA}" -WebImage "${env:WEB}:${env:IMAGE_SHA}" -Sha $env:IMAGE_SHA
 
-      # Only after a green smoke: the full-SHA tag of each image that was missing, then `main` moved registry-side to
-      # the full-SHA digest (no rebuild, no re-push).
+      # Only after a green smoke: the full-SHA tag of each image that was missing, then `main` moved to the same digest.
       - name: Push the full-SHA tags
         if: steps.existing.outputs.build == 'true'
         env:
@@ -125,19 +124,27 @@ jobs:
           if [ "$API_STATE" = missing ]; then docker push "${API}:${IMAGE_SHA}"; fi
           if [ "$WEB_STATE" = missing ]; then docker push "${WEB}:${IMAGE_SHA}"; fi
 
+      # `main` is pushed from the image behind the full-SHA tag: the built one, or the registry's one pulled when the
+      # tag already existed (never this run's rebuild). Pushing the same image keeps its manifest, so the digest is the
+      # same. Not `imagetools create`: with one source it may wrap the manifest in a new index (new digest, D-490).
       - name: Move main and record the digests
         env:
           API: ${{ steps.names.outputs.api }}
           WEB: ${{ steps.names.outputs.web }}
+          API_STATE: ${{ steps.existing.outputs.api }}
+          WEB_STATE: ${{ steps.existing.outputs.web }}
           REUSED: ${{ steps.existing.outputs.build == 'false' }}
         run: |
           {
             echo "### Images (linux/amd64)"
             if [ "$REUSED" = true ]; then echo "Both full-SHA tags already existed: reused, not rebuilt."; fi
           } >> "$GITHUB_STEP_SUMMARY"
-          for image in "$API" "$WEB"; do
+          for entry in "${API} ${API_STATE}" "${WEB} ${WEB_STATE}"; do
+            read -r image state <<< "$entry"
+            if [ "$state" = exists ]; then docker pull --quiet "${image}:${IMAGE_SHA}"; fi
             digest=$(docker buildx imagetools inspect "${image}:${IMAGE_SHA}" --format '{{.Manifest.Digest}}')
-            docker buildx imagetools create --tag "${image}:main" "${image}@${digest}"
+            docker tag "${image}:${IMAGE_SHA}" "${image}:main"
+            docker push "${image}:main"
             moved=$(docker buildx imagetools inspect "${image}:main" --format '{{.Manifest.Digest}}')
             if [ "$moved" != "$digest" ]; then
               echo "::error::${image}:main is ${moved}, expected ${digest}."

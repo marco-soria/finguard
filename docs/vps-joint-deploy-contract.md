@@ -83,7 +83,7 @@ size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the j
 | 13  | Met | Rate limits on by default (120 reads, 20 anonymous, 10 uploads per minute), upload 5 MB (nginx 6 MB envelope) |
 | 14  | Met | `images.yml` runs on `workflow_run` of CI, only when CI succeeded for a push to `main` in this repository, and builds the commit CI tested (full-SHA and `main` tags, linux/amd64); also `workflow_dispatch`. Deployment step in V3 |
 | 15  | Met | Both images take the full SHA at build time (api `-p:FinGuardSha`, web `--build-arg FINGUARD_SHA`; `dev` locally) and carry it as the `org.opencontainers.image.revision` label. `web` serves `/version.json`, the api `GET /api/v1/version` (anonymous, rate-limited like other anonymous requests, `Cache-Control: no-store`). Deploy verification against them: V3 |
-| 16  | Met | `images.yml` builds both images once into the runner's engine, runs `scripts/compose-smoke.ps1` against those images (health, entry, both version endpoints and labels equal the SHA), then pushes the full-SHA tag and moves `main` registry-side to the same digest; digests in the job summary. An existing full-SHA tag is reused, never overwritten; a registry error fails the job (`scripts/ghcr-tag-state.sh`) |
+| 16  | Met | `images.yml` builds both images once into the runner's engine, runs `scripts/compose-smoke.ps1` against those images (health, entry, both version endpoints and labels equal the SHA), then pushes the full-SHA tag and `main` from that same image, checked to share one digest; digests in the job summary. An existing full-SHA tag is reused, never overwritten; a registry error fails the job (`scripts/ghcr-tag-state.sh`) |
 
 ## Identity for VestAlign
 
