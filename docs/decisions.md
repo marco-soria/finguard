@@ -3,6 +3,21 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-08 (session 52: first real `images.yml` run after #61)
+
+Branch `fix/images-move-main`. The first run after the merge failed closed in "Move main and record the digests":
+`ghcr.io/marco-soria/finguard-api:main is sha256:c521bb67…, expected sha256:0ce69788…`. Both full-SHA tags were
+pushed (the exists check answered `missing` for both, the smoke passed); `finguard-api:main` was left on the new index,
+`finguard-web:main` was not moved.
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-490 | Supersedes the `imagetools create` part of D-488. `main` is moved by `docker push` of the image behind the full-SHA tag: the image built in this run, or, when that tag already existed, the registry's image pulled first (never this run's rebuild). The digest check stays. Cause: with one source, `docker buildx imagetools create` wrapped the pushed image manifest in a new index (run log: `pushing sha256:c521…` after `copying sha256:0ce6…`); reproduced against a local `registry:2`, and with `--prefer-index=false` an existing tag was not always moved. `docker push` of the same image, and pull then push, kept the digest in every local try (overlay2 store, as on the runners) | `images.yml` |
+| R-73 | Closed: on GHCR the exists check answered `missing` for new tags with `GITHUB_TOKEN`, as expected | |
+
+### Results
+- actionlint (pinned image) clean. Local `registry:2` tries: default `imagetools create` changed the digest once; `docker push` of the same image and pull-tag-push kept it every time. Not run in GitHub: the owner checks the next `images.yml` run.
+
 ## Delta 2026-12-08 (session 51: course notes review; Brief #31 release verification, joint contract v5)
 
 Branch `feat/release-verification` (after #60). ADR-0022 item 8 amended (build once, `linux/amd64` only). Joint
