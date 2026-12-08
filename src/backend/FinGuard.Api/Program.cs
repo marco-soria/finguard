@@ -7,6 +7,7 @@ using FinGuard.Api.Errors;
 using FinGuard.Api.Messaging;
 using FinGuard.Api.Persistence;
 using FinGuard.Api.RateLimiting;
+using FinGuard.Api.Versioning;
 using FinGuard.BuildingBlocks.Persistence;
 using FinGuard.Compliance;
 using FinGuard.Portfolio;
@@ -60,6 +61,7 @@ app.UseAuthorization();
 
 app.MapDefaultEndpoints();
 app.MapFinGuardApiDocs();
+app.MapVersionEndpoints();
 if (app.Environment.IsDevelopment() && app.UsesDevTokenIssuer())
 {
     app.MapDevTokenEndpoints();
