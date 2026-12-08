@@ -21,7 +21,7 @@ Live demo: offline since December 2026 (Phase 5 on Azure is archived; see the vi
 | 4 Advisory | ✓ Done | Deterministic rebalance proposal ([ADR-0013](docs/adr/0013-rebalance-engine.md)) stored with every evaluation, in `EvaluationCompleted`, the API and the detail page. Template narrative for every evaluation, validated against its facts ([ADR-0014](docs/adr/0014-advisory-narrative.md)). Optional AI context paragraph from a local model, with no figures or statuses, shown only when it passes validation ([ADR-0015](docs/adr/0015-model-narrator.md)) |
 | Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21); FG brand mark and favicon set (Brief #22) |
 | 5 Azure | ✓ Done (archived) | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24); the web app on Azure Static Web Apps at `finguard.marcosoria.dev` with CORS and security headers ([ADR-0019](docs/adr/0019-web-app-hosting.md), Brief #25); the AI context written by `gpt-5-mini` in Azure AI Foundry through the Api's managed identity, a `finguard-demo` Application Insights workbook and screenshots from Azure ([ADR-0020](docs/adr/0020-ai-context-in-azure-foundry.md), Brief #26). Released as `v1.0.0-azure` and torn down in December 2026 ([teardown runbook](docs/runbooks/azure-teardown.md)) |
-| 6 VPS | Planned | FinGuard and VestAlign deployed together on one VPS ([ADR-0021](docs/adr/0021-phase-6-joint-vps-deployment.md), [handover](docs/phase-6-handover.md)) |
+| 6 VPS | Planned | FinGuard and VestAlign deployed together on one VPS ([ADR-0021](docs/adr/0021-phase-6-joint-vps-deployment.md), [handover](docs/phase-6-handover.md)); outside Azure the AI context comes from a precomputed, reviewed catalog, with no model on the server ([ADR-0023](docs/adr/0023-precomputed-ai-context.md), Brief #30) |
 
 Event flow today: an accepted upload publishes `SubmissionAccepted` (class totals) through the outbox in the same
 transaction, and Compliance stores its own portfolio snapshot from it ([ADR-0011](docs/adr/0011-portfolio-compliance-integration-contract.md)).
@@ -51,6 +51,8 @@ behind the proposal. It sees class names only, never amounts, statuses or CSV co
 reasonable length; otherwise nothing is added and the reason is recorded. The model is off by default: CI, the tests
 and a plain `-StartAspire` run with the template only. A first design that let the model rewrite the narrative was
 dropped after live runs showed wrong per-class statuses that passed its checks.
+Outside Azure no model runs on the server: the paragraph for each of the 50 possible proposal shapes is generated
+offline, validated by the same rules and reviewed, then shipped as data ([ADR-0023](docs/adr/0023-precomputed-ai-context.md)).
 
 Every decision is recorded in the [decisions log](docs/decisions.md) (append-only).
 

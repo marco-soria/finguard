@@ -1,4 +1,9 @@
-# Joint VPS deployment contract — FinGuard + VestAlign (v3)
+# Joint VPS deployment contract — FinGuard + VestAlign (v4)
+
+v4 (2026-12-07, FinGuard Brief #30): VestAlign's amendments VA-AR-001 (pgvector PostgreSQL 18 image by digest),
+VA-AR-003 (the V2 bootstrap creates `vector`) and VA-AR-004 (no model container; AI options per app) are accepted
+(D-469). The new section "Networking with the shared proxy (Dokploy Traefik)" records the agreed networks (D-472).
+FinGuard's AI context outside Azure is precomputed offline ([ADR-0023](adr/0023-precomputed-ai-context.md)).
 
 v3 (2026-12-05, after FinGuard Brief #29): row 7 now covers two proxies in a row, the private subnet is per app, the
 AI provider note follows D-456 (revised), the reusable list includes the Compose files, and "FinGuard status" records
@@ -21,8 +26,13 @@ size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the j
 - One Linux VPS running Docker Compose.
 - One reverse proxy terminating TLS for both apps; one subdomain per app under `marcosoria.dev`
   (`finguard.marcosoria.dev`, `vestalign.marcosoria.dev`).
-- One PostgreSQL server (container) with **one database per app** and one login role per app; no cross-database access.
-- Each app's Compose network has its own fixed private subnet (FinGuard: `10.89.0.0/24`); VestAlign picks another one.
+- One PostgreSQL 18 server from the `pgvector/pgvector:pg18` image
+  (a superset of `postgres:18`), pinned by digest (VA-AR-001), with one database and one login role per app; no
+  cross-database access. The V2 bootstrap creates, as a superuser and before VestAlign's api starts,
+  `CREATE EXTENSION IF NOT EXISTS vector SCHEMA public` in the `vestalign` database (VA-AR-003). App roles are never
+  superusers.
+- Each app's Compose network has its own fixed private subnet (FinGuard `10.89.0.0/24`, VestAlign `10.90.0.0/24`; see
+  "Networking with the shared proxy").
 - Container images built in each repository's GitHub Actions and pushed to GHCR.
 - Microsoft Entra External ID for both apps (see "Identity for VestAlign").
 - Backups and uptime monitoring shared (decided in Phase 6).
@@ -42,11 +52,11 @@ size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the j
 | 9   | Auth: JWT bearer against Entra External ID with authority/audience/scope from env vars; dev-only auth that cannot be enabled in production                                                                                                                        | Same identity setup as FinGuard                                              |
 | 10  | SPA reads runtime config from a `runtime-config.json` served by the container (API base `/api`, Entra client ids), not baked at build time                                                                                                                        | One image for every environment                                              |
 | 11  | Images: non-root user, pinned base images, `pnpm` for the Angular build, multi-stage builds, image size reasonable                                                                                                                                                | Security and pull time on a small VPS                                        |
-| 12  | Memory budget: the API runs within ~512 MB; no in-process model; AI calls (if any) go to an external endpoint or stay off by a setting                                                                                                                            | Two apps + PostgreSQL share one small VPS                                    |
+| 12  | Memory budget: the API runs within ~512 MB; no in-process model; AI calls (if any) go to an external endpoint or stay off by a setting. No model container runs on the VPS (VA-AR-004)                                                                                                                            | Two apps + PostgreSQL share one small VPS                                    |
 | 13  | Rate limiting and upload limits enabled in production defaults                                                                                                                                                                                                    | Public internet exposure                                                     |
 | 14  | CD workflow: build, test, push images to GHCR with an immutable tag (commit SHA); deployment step added in Phase 6                                                                                                                                                | Same pipeline shape for both                                                 |
 
-## FinGuard status (after Brief #29)
+## FinGuard status (after Brief #30)
 
 | #   | Status | Where / what is left |
 | --- | --- | --- |
@@ -61,7 +71,7 @@ size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the j
 | 9   | Met | Authority and audience from env; the `access_as_user` scope is fixed in code (D-370) and the SPA's scope comes from env; `/dev/token` exists only in Development |
 | 10  | Met | `runtime-config.json` written at container start; `apiBaseUrl` empty = same origin (`/api/v1`) |
 | 11  | Met | Non-root (web uid 101, api uid 1654), multi-stage pnpm build, every base image pinned by digest (the api's `ContainerBaseImage` keeps the tag beside the digest); sizes web 61 MB, api 239 MB |
-| 12  | Measured, no threshold | No in-process model; AI off. `compose-smoke.ps1` prints `docker stats` for the api: about 84 MiB after startup, migrations and the smoke requests (three runs, 2026-12-05). Real load and `mem_limit`: V1 |
+| 12  | Measured, no threshold | No in-process model and no model container; the AI context comes from the precomputed catalog, which is data only (ADR-0023). `compose-smoke.ps1` prints `docker stats` for the api: about 84 MiB after startup, migrations and the smoke requests (three runs, 2026-12-05). Real load and `mem_limit`: V1 |
 | 13  | Met | Rate limits on by default (120 reads, 20 anonymous, 10 uploads per minute), upload 5 MB (nginx 6 MB envelope) |
 | 14  | Met | `images.yml` runs on `workflow_run` of CI, only when CI succeeded for a push to `main` in this repository, and builds the commit CI tested (SHA and `main` tags); also `workflow_dispatch`. Deployment step in V3 |
 
@@ -91,11 +101,25 @@ Separate SPA and API app registrations, email one-time code, self-service sign-u
   (`compose.local.yml`, `.env.example`, README), `scripts/compose-smoke.ps1`, `.github/workflows/images.yml`, the
   SDK container properties in `FinGuard.Api.csproj`.
 
+## Networking with the shared proxy (Dokploy Traefik)
+
+- Each app's `web` joins two networks: its own app network (fixed subnet: FinGuard `10.89.0.0/24`, VestAlign
+  `10.90.0.0/24`) and the external `dokploy-network`, where Traefik runs. `api` joins only its app network (and its
+  database network). Traefik labels go on `web` only, with `traefik.docker.network=dokploy-network`.
+- Row 7 on the VPS: `TRUSTED_PROXY_CIDR` of each `web` = the subnet of `dokploy-network` (read with
+  `docker network inspect` in V1 and recorded); the api keeps trusting only its app subnet.
+- Dokploy "Isolated Deployments" stays **off** (it renames networks and would break the fixed subnets); no
+  `container_name` in compose files.
+- Each app reaches PostgreSQL through its own network shared only with the database container
+  (`finguard-db-net`, `vestalign-db-net`), so the two apis never share a network.
+- Images are pulled by immutable SHA tag from GHCR; nothing is built on the VPS. Packages are public (the repositories
+  are public and images hold no secrets).
+
 ## Open for Phase 6 (do not decide earlier)
 
 - VPS provider and size; Dokploy vs plain Compose + proxy; Caddy vs Traefik.
-- AI provider without Azure (shared decision if VestAlign also uses a model): off, a hosted OpenAI-compatible API,
-  or a small local model. FinGuard runs template only until then; a key-based vendor requires amending FinGuard's
-  ADR-0020 (no keys) first (D-456 revised).
+- AI options per app: **off** (template only), **precomputed offline**
+  (generated on the developer machine with any model, validated, reviewed, shipped as data), or **a hosted API**
+  (requires the app's own ADR change for credentials). FinGuard uses precomputed offline (ADR-0023).
 - Backup target and schedule; uptime monitor.
 - Whether both apps share one Compose project or two projects on one Docker network.

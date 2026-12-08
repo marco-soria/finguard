@@ -20,7 +20,7 @@ public sealed class RefineNarrativeTests
 
         var result = await Refine(_ => Task.FromResult(raw));
 
-        Assert.Equal(new StoreRefinedNarrative(AdvisoryId, RefinementOutcome.Accepted, ValidContext, "fake-model"), result);
+        Assert.Equal(new StoreRefinedNarrative(AdvisoryId, RefinementOutcome.Accepted, ValidContext, "fake-model", ContextSource.Model), result);
     }
 
     public static TheoryData<string, RefinementOutcome> RejectedTexts => new()

@@ -1,6 +1,6 @@
 # ADR-0015: Model narrator: an AI context paragraph beside the template
 
-- Status: Accepted
+- Status: Accepted; provider list amended by [ADR-0023](0023-precomputed-ai-context.md) (precomputed `catalog` provider)
 - Date: 2026-11-27
 
 ## Context

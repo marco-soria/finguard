@@ -23,4 +23,9 @@
     <InternalsVisibleTo Include="FinGuard.Api.IntegrationTests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The precomputed AI context (ADR-0023); a fixed name, so a folder rename cannot silently empty the catalog. -->
+    <EmbeddedResource Include="Features/Refinement/context-catalog.json" LogicalName="FinGuard.Advisory.Features.Refinement.context-catalog.json" />
+  </ItemGroup>
+
 </Project>

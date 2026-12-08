@@ -33,6 +33,17 @@ namespace FinGuard.Advisory.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("ai_context");
 
+                    b.Property<bool>("ContextReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("context_reviewed");
+
+                    b.Property<string>("ContextSource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("context_source");
+
                     b.Property<Guid>("EvaluationId")
                         .HasColumnType("uuid")
                         .HasColumnName("evaluation_id");

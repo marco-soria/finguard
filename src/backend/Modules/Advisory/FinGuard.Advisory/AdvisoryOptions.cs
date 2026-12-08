@@ -11,6 +11,6 @@ public sealed class AdvisoryOptions
     [Range(1, 600)]
     public int TimeoutSeconds { get; set; } = 90;
 
-    /// <summary>True when the <c>narrator</c> connection string exists; never read from configuration.</summary>
+    /// <summary>True when a context provider (model or catalog) is configured; never read from configuration.</summary>
     public bool ModelEnabled { get; set; }
 }

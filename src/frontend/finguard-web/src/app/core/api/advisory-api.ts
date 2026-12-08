@@ -18,7 +18,14 @@ export interface AdvisoryResponse {
   refinement: AdvisoryRefinement;
   /** One plain-text paragraph with no figures or statuses (D-293); null unless accepted. Interpolation only. */
   aiContext: string | null;
+  /** `Model` (written at runtime) or `Catalog` (precomputed offline, ADR-0023); null without `aiContext`. */
+  contextSource: ContextSource | null;
+  /** True only when `aiContext` comes from a catalog the owner reviewed (ADR-0023). */
+  contextReviewed: boolean;
 }
+
+/** Where the AI context paragraph came from (ADR-0023). */
+export type ContextSource = 'Model' | 'Catalog';
 
 /** Whether an AI context paragraph was requested and how it ended (ADR-0015, D-293). */
 export type AdvisoryRefinement = 'NotRequested' | 'Pending' | 'Accepted' | 'Rejected';

@@ -27,3 +27,4 @@ ADR to change its meaning: add a new one that supersedes it.
 | [0020](0020-ai-context-in-azure-foundry.md) | AI context in Azure: Foundry model with managed identity | Accepted |
 | [0021](0021-phase-6-joint-vps-deployment.md) | Phase 6: joint VPS deployment with VestAlign | Accepted |
 | [0022](0022-compose-deployment-shape.md) | Compose deployment shape: entry container, external database, images on GHCR | Accepted |
+| [0023](0023-precomputed-ai-context.md) | Precomputed AI context for non-Azure hosts | Accepted |

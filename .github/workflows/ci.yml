@@ -63,6 +63,9 @@ jobs:
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release
+      # The offline context catalog generator (ADR-0023) is compiled, never run: it cannot rot silently.
+      - name: Compile the context catalog generator
+        run: dotnet build scripts/context-catalog/generate.cs -c Release
 
   compose-smoke:
     # Builds both images and checks the Compose stack through the web entry container (ADR-0022).

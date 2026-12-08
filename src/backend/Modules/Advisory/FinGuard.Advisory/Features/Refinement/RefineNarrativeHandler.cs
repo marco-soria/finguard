@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using FinGuard.Advisory.Features.WriteAdvisory;
+using FinGuard.BuildingBlocks.Results;
 using FinGuard.BuildingBlocks.Tenancy;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -47,7 +48,7 @@ public sealed partial class RefineNarrativeHandler(IAdvisoryNarrator narrator, I
             ?? throw new InvalidOperationException($"Advisory {message.AdvisoryId} has no facts.");
         var result = await RefineAsync(message.AdvisoryId, facts, narrator, ct);
 
-        RefinementMetrics.Record(result.Outcome);
+        RefinementMetrics.Record(result.Outcome, result.Source);
         LogRefined(logger, message.AdvisoryId, result.Outcome);
         return result;
     }
@@ -56,10 +57,10 @@ public sealed partial class RefineNarrativeHandler(IAdvisoryNarrator narrator, I
     internal static async Task<StoreRefinedNarrative> RefineAsync(
         Guid advisoryId, AdvisoryFacts facts, IAdvisoryNarrator narrator, CancellationToken ct)
     {
-        string text;
+        Result<NarratedContext> narrated;
         try
         {
-            text = await narrator.NarrateAsync(facts, ct);
+            narrated = await narrator.NarrateDetailedAsync(facts, ct);
         }
         catch (TimeoutException)
         {
@@ -77,21 +78,31 @@ public sealed partial class RefineNarrativeHandler(IAdvisoryNarrator narrator, I
             return Rejected(advisoryId, RefinementOutcome.ModelError);
         }
 
-        var normalized = AiContextValidator.Normalize(text);
+        if (narrated.IsFailure)
+        {
+            // The only expected failure: the precomputed catalog has no entry for this proposal (ADR-0023).
+            return narrated.Error == CatalogNarrator.Missing
+                ? Rejected(advisoryId, RefinementOutcome.CatalogMissing)
+                : throw new InvalidOperationException($"Unknown narrator error {narrated.Error!.Code}.");
+        }
+
+        var context = narrated.Value;
+        var normalized = AiContextValidator.Normalize(context.Text);
         var validation = AiContextValidator.Validate(normalized);
         if (validation.IsFailure)
         {
             return Rejected(advisoryId, ReasonOf(validation.Error));
         }
 
-        var modelId = narrator.ModelId is { Length: > 0 } id ? id[..Math.Min(id.Length, MaxModelIdLength)] : "unknown";
-        return new StoreRefinedNarrative(advisoryId, RefinementOutcome.Accepted, normalized, modelId);
+        var modelId = context.ModelId is { Length: > 0 } id ? id[..Math.Min(id.Length, MaxModelIdLength)] : "unknown";
+        return new StoreRefinedNarrative(
+            advisoryId, RefinementOutcome.Accepted, normalized, modelId, context.Source, context.Reviewed);
     }
 
     private static StoreRefinedNarrative Rejected(Guid advisoryId, RefinementOutcome outcome) =>
         new(advisoryId, outcome, null, null);
 
-    private static RefinementOutcome ReasonOf(BuildingBlocks.Results.Error error) =>
+    private static RefinementOutcome ReasonOf(Error error) =>
         error == AiContextValidator.Digits ? RefinementOutcome.Digits
         : error == AiContextValidator.Symbols ? RefinementOutcome.Symbols
         : error == AiContextValidator.StatusWording ? RefinementOutcome.StatusWording

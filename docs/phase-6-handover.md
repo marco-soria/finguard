@@ -46,7 +46,11 @@ section "FinGuard status".
   `main`) after CI succeeds for a push to `main`; `platform` input for V1 (`linux/amd64` default). Packages start private.
 - **Database**: one database and one login role on the shared server; pass the Npgsql connection string as
   `FINGUARD_DB_CONNECTION_STRING`. The Api migrates at startup.
-- **AI context**: off in Compose (template only). The provider and its credential are a Phase 6 decision (D-456 revised).
+- **AI context**: precomputed offline (ADR-0023). Compose sets `Advisory__Catalog__Enabled=true`. The paragraphs come
+  from the embedded `context-catalog.json`, with no model and no key on the host (`docs/runbooks/context-catalog.md`).
+- **V1 deploy check: fail while the catalog is a draft.** The deploy must stop when `reviewedOn` in
+  `src/backend/Modules/Advisory/FinGuard.Advisory/Features/Refinement/context-catalog.json` is `null`. The api also
+  logs it at start (`Advisory context provider catalog: ... reviewed False`).
 - **Checks**: `scripts/compose-smoke.ps1` (also in CI) and `docs/testing/manual-smoke.md`, section "Compose (local)".
 - **Entra**: add the VPS origin (and `http://localhost:8080` for a local Compose run) as SPA redirect URIs of
   `FinGuard Web`.
@@ -54,7 +58,7 @@ section "FinGuard status".
 ## What is open
 | Topic | State | Where |
 | --- | --- | --- |
-| AI provider without Azure | Undecided, template only until then: Ollama on the VPS (CPU, small model) or a hosted API. A key-based vendor requires amending ADR-0020 first (D-456 revised). The model never computes amounts or decides compliance (ADR-0014) | ADR-0006, ADR-0015, ADR-0020 |
+| AI provider without Azure | Closed (D-470): precomputed offline catalog, 50 keys, served by the `catalog` provider. Owner review pending (Appendix B of brief #30); the V1 deploy check fails while `reviewedOn` is null | ADR-0023, runbooks/context-catalog.md |
 | Model call missing from the upload trace | In Azure the model call did not appear in the upload's end-to-end trace (the workbook showed it). Check with the Phase 6 telemetry | R-67 |
 | Aspire Docker Compose publisher | Done: `Aspire.Hosting.Docker` 17.0.0 (aligned with the AppHost) | ADR-0022 |
 | Pinned packages | `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 17.0.1 adopted; `CommunityToolkit.Aspire.OllamaSharp` stays 13.6.1 (17.0.0 needs `Microsoft.Extensions.AI` 11) | R-68 |

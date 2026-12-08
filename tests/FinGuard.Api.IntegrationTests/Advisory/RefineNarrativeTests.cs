@@ -40,7 +40,8 @@ public sealed class RefineNarrativeTests(ModelNarratorHost host) : IClassFixture
         var advisory = await UploadAndReadAsync("2026-06-30");
 
         AssertTemplate(advisory, "2026-06-30");
-        Assert.Equal(("fake-model", "Accepted", Context), (advisory.Model, advisory.Refinement, advisory.AiContext));
+        Assert.Equal(("fake-model", "Accepted", Context, "Model", false),
+            (advisory.Model, advisory.Refinement, advisory.AiContext, advisory.ContextSource, advisory.ContextReviewed));
         Assert.Equal((0L, "Accepted", (string?)null), await StoredStateAsync(advisory.SubmissionId));
     }
 

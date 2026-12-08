@@ -597,7 +597,9 @@
           "paragraphs",
           "model",
           "refinement",
-          "aiContext"
+          "aiContext",
+          "contextSource",
+          "contextReviewed"
         ],
         "type": "object",
         "properties": {
@@ -636,6 +638,15 @@
               "null",
               "string"
             ]
+          },
+          "contextSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contextReviewed": {
+            "type": "boolean"
           }
         }
       },

@@ -15,7 +15,8 @@ public static class GetAdvisoryHandler
     private const string Sql = """
         SELECT evaluation_id AS "EvaluationId", submission_id AS "SubmissionId", narrator AS "Narrator",
                generated_at AS "GeneratedAt", narrative AS "Narrative", model_id AS "Model",
-               refinement_status AS "Refinement", ai_context AS "AiContext"
+               refinement_status AS "Refinement", ai_context AS "AiContext", context_source AS "ContextSource",
+               context_reviewed AS "ContextReviewed"
         FROM advisory.advisories
         WHERE submission_id = @SubmissionId AND tenant_id = @TenantId;
         """;
@@ -34,15 +35,16 @@ public static class GetAdvisoryHandler
 
         // Paragraphs are separated by one blank line (ADR-0014).
         var paragraphs = row.Narrative.Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // Fail closed: AI context only ever sits beside the template narrative (D-293).
+        var aiContext = row.Narrator == TemplateNarrator.Name ? row.AiContext : null;
         return new AdvisoryResponse(
             row.EvaluationId, row.SubmissionId, row.Narrator, new DateTimeOffset(row.GeneratedAt), paragraphs, row.Model,
-            row.Refinement,
-            // Fail closed: AI context only ever sits beside the template narrative (D-293).
-            row.Narrator == TemplateNarrator.Name ? row.AiContext : null);
+            row.Refinement, aiContext, aiContext is null ? null : row.ContextSource,
+            aiContext is not null && row.ContextReviewed);
     }
 
     // Npgsql hands timestamptz to Dapper as a UTC DateTime (backend rules).
     private sealed record Row(
         Guid EvaluationId, Guid SubmissionId, string Narrator, DateTime GeneratedAt, string Narrative, string? Model,
-        string Refinement, string? AiContext);
+        string Refinement, string? AiContext, string? ContextSource, bool ContextReviewed);
 }

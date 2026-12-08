@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { problemDetailsInterceptor } from '../../core/http/problem-details.interceptor';
 import { NOT_FOUND_RETRY_DELAYS_MS } from '../../shared/retry-while-not-found';
-import { AdvisoryPanel } from './advisory-panel';
+import { AdvisoryResponse } from '../../core/api/advisory-api';
+import { AdvisoryPanel, aiContextOf } from './advisory-panel';
 
 describe('AdvisoryPanel', () => {
   let fixture: ComponentFixture<AdvisoryPanel>;
@@ -23,6 +24,8 @@ describe('AdvisoryPanel', () => {
     model: null,
     refinement: 'NotRequested',
     aiContext: null,
+    contextSource: null,
+    contextReviewed: false,
   };
   const pending = { ...advisory, refinement: 'Pending' };
   const contextText =
@@ -32,6 +35,7 @@ describe('AdvisoryPanel', () => {
     model: 'llama3.2:3b',
     refinement: 'Accepted',
     aiContext: contextText,
+    contextSource: 'Model',
   };
   const contextLabel =
     'Written by an AI model (llama3.2:3b). It contains no figures or statuses; all figures above come from the evaluation.';
@@ -261,5 +265,29 @@ describe('AdvisoryPanel', () => {
     expect(source()).toBe('Written from a template.');
     expect(contextSection()).toBeNull();
     expect(refiningNote()).toBeUndefined();
+  });
+
+  describe('aiContextOf label (ADR-0023)', () => {
+    const noFigures =
+      'It contains no figures or statuses; all figures above come from the evaluation.';
+    const catalog = { ...withContext, contextSource: 'Catalog' } as AdvisoryResponse;
+
+    it('says a draft catalog paragraph was written offline, without claiming a review', () => {
+      expect(aiContextOf({ ...catalog, contextReviewed: false })?.label).toBe(
+        `Written offline by an AI model (llama3.2:3b). ${noFigures}`,
+      );
+    });
+
+    it('says a reviewed catalog paragraph was written offline and reviewed', () => {
+      expect(aiContextOf({ ...catalog, contextReviewed: true })?.label).toBe(
+        `Written offline by an AI model (llama3.2:3b) and reviewed. ${noFigures}`,
+      );
+    });
+
+    it('never claims a review for a live model paragraph', () => {
+      expect(
+        aiContextOf({ ...withContext, contextReviewed: true } as AdvisoryResponse)?.label,
+      ).toBe(contextLabel);
+    });
   });
 });
