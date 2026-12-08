@@ -32,7 +32,7 @@ FinGuard side: see "Ready for the VPS (Brief #29)" below.
 - **Manual checks**: `docs/testing/manual-smoke.md` is meant for the VPS too; its VPS steps are not written yet.
 
 ## Ready for the VPS (Brief #29, [ADR-0022](adr/0022-compose-deployment-shape.md))
-FinGuard against the joint contract's rows 1–14: [vps-joint-deploy-contract.md](vps-joint-deploy-contract.md),
+FinGuard against the joint contract's rows 1–16 (v5): [vps-joint-deploy-contract.md](vps-joint-deploy-contract.md),
 section "FinGuard status".
 - **Compose output**: `aspire publish` with `Deploy:Target=compose` writes `deploy/compose/docker-compose.yaml`
   (`scripts/compose-publish.ps1`): `api` (no host port) and `web` (the only published port) on the subnet
@@ -58,11 +58,11 @@ section "FinGuard status".
 ## What is open
 | Topic | State | Where |
 | --- | --- | --- |
-| AI provider without Azure | Closed (D-470): precomputed offline catalog, 50 keys, served by the `catalog` provider. Owner review pending (Appendix B of brief #30); the V1 deploy check fails while `reviewedOn` is null | ADR-0023, runbooks/context-catalog.md |
+| AI provider without Azure | Closed (D-470): precomputed offline catalog, 50 keys, served by the `catalog` provider. Reviewed by the owner in #60 (`reviewedOn` 2026-12-08); the V1 deploy check fails while `reviewedOn` is null | ADR-0023, runbooks/context-catalog.md |
 | Model call missing from the upload trace | In Azure the model call did not appear in the upload's end-to-end trace (the workbook showed it). Check with the Phase 6 telemetry | R-67 |
 | Aspire Docker Compose publisher | Done: `Aspire.Hosting.Docker` 17.0.0 (aligned with the AppHost) | ADR-0022 |
 | Pinned packages | `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 17.0.1 adopted; `CommunityToolkit.Aspire.OllamaSharp` stays 13.6.1 (17.0.0 needs `Microsoft.Extensions.AI` 11) | R-68 |
-| Images | Done: `images.yml` to GHCR. Architecture chosen in V1 | ADR-0022, D-455 |
+| Images | Done: `images.yml` builds once, smoke-tests the exact images and publishes them to GHCR (full-SHA and `main` tags, `linux/amd64`); `/version.json` and `/api/v1/version` for the V3 deploy check | ADR-0022, D-455, D-473, D-481, D-482 |
 | Forwarded headers through two proxies | nginx `real_ip` from `TRUSTED_PROXY_CIDR`; verify with two real clients through the shared proxy | R-69 |
 | Tooling | Deployment panel, proxy, VPS provider and size, backups, telemetry backend: chosen in the Phase 6 brief with current docs | ADR-0021 |
 | Rate limits | Counters are in memory per replica; fine for one replica on one VPS | ADR-0016 |
