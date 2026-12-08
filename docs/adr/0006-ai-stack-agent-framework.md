@@ -22,6 +22,8 @@ advisory narrative. Keep the `IAdvisoryNarrator` port in the Advisory module so 
   managed identity. Provider package choice is verified at the start of Phase 4.
 - Amended by ADR-0020: providers are Ollama locally (ADR-0015) and an Azure OpenAI deployment in Azure, reached with the
   `OpenAI` SDK on the v1 endpoint and the Api's managed identity; exactly one is active per environment.
+- Amended by ADR-0023: a third provider, `catalog`, serves a precomputed, reviewed paragraph on non-Azure hosts and
+  runs no model; it counts in the one-provider rule.
 
 ## Consequences
 - The stack matches Microsoft's forward path for .NET AI work and shares abstractions with `Microsoft.Extensions.AI`.
