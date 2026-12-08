@@ -15,6 +15,6 @@ public static class StoreRefinedNarrativeHandler
         ArgumentNullException.ThrowIfNull(db);
 
         var advisory = await db.Set<Persistence.Advisory>().SingleOrDefaultAsync(a => a.Id == message.AdvisoryId, ct);
-        advisory?.ApplyRefinement(message.Outcome, message.AiContext, message.ModelId);
+        advisory?.ApplyRefinement(message.Outcome, message.AiContext, message.ModelId, message.Source, message.Reviewed);
     }
 }

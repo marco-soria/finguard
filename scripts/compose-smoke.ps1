@@ -106,6 +106,12 @@ try {
     Check 'A spoofed X-Forwarded-For does not change the client address' (
         $second.StatusCode -eq 401 -and $third.StatusCode -eq 429) "($($second.StatusCode), $($third.StatusCode))"
 
+    # Precomputed AI context (ADR-0023): the smoke cannot sign in (Entra), so it checks the provider the api started
+    # with: the embedded catalog, complete and with nothing dropped. No model runs in Compose.
+    $apiLogs = (docker compose --project-name $project @files logs --no-color api) -join "`n"
+    Check 'The api serves AI context from the complete catalog' (
+        $apiLogs -match 'Advisory context provider catalog: version \S+, 50 entries, 0 dropped')
+
     # Memory budget of the contract's row 12: informational, no threshold yet.
     $apiContainer = docker compose --project-name $project @files ps --quiet api
     docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $apiContainer

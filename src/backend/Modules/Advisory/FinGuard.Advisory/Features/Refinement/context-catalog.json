@@ -1,0 +1,658 @@
+{
+  "version": "2026-12-08",
+  "reviewedOn": null,
+  "entries": [
+    {
+      "reduced": [
+        "Fixed income"
+      ],
+      "receiving": [
+        "Cash"
+      ],
+      "text": "Concentration in a single asset class close to its maximum allocation can lead to reduced diversification, increasing portfolio risk. Rebalancing by moving reduced classes back towards the target maintains a balanced asset allocation, mitigating risk and preserving long-term growth potential.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash"
+      ],
+      "receiving": [
+        "Fixed income"
+      ],
+      "text": "Concentrating too much in one asset class can lead to reduced diversification, increasing portfolio risk. By rebalancing to a fixed safety margin, we aim to maintain a balanced mix, ensuring each class remains below its maximum allocation, thereby minimizing potential losses.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares"
+      ],
+      "receiving": [
+        "Cash"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing the concentration of Shares close to its maximum allocation. Moving Shares back towards the target achieves a more diversified portfolio, while keeping other classes below their maximum allocations ensures a stable foundation.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income",
+        "Shares"
+      ],
+      "receiving": [
+        "Cash"
+      ],
+      "text": "Concentration in a single asset class close to its maximum allocation can lead to reduced diversification, increasing portfolio risk. Moving reduced classes back towards the target maintains a balanced portfolio, mitigating this risk. Keeping each class below its maximum allocation ensures ongoing risk management.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares"
+      ],
+      "receiving": [
+        "Fixed income"
+      ],
+      "text": "The proposal aims to rebalance the portfolio by reducing the Shares class and increasing the Fixed income class. This is necessary to maintain a concentration close to the maximum allocation of each class, ensuring a balanced risk profile. This rebalancing achieves a more stable portfolio.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Shares"
+      ],
+      "receiving": [
+        "Fixed income"
+      ],
+      "text": "The proposal reduces Cash and Shares to rebalance the portfolio, shifting funds to Fixed income. This maintains a safety margin below maximum allocations, ensuring a stable foundation for the portfolio. Keeping each class below its maximum allocation prevents excessive risk concentration.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares"
+      ],
+      "receiving": [
+        "Cash",
+        "Fixed income"
+      ],
+      "text": "The proposal reduces Shares to reallocate funds to Cash and Fixed income, which are currently under their maximum allocations. This rebalancing aims to maintain a diversified portfolio by moving Shares back towards its target, ensuring a safer margin. This helps to mitigate risk.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash"
+      ],
+      "receiving": [
+        "Shares"
+      ],
+      "text": "The proposal aims to rebalance the portfolio by reducing Cash allocation to maintain a safety margin below its maximum. This ensures the portfolio remains diversified and resilient. Moving Shares back towards the target maintains a balanced asset allocation.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income"
+      ],
+      "receiving": [
+        "Shares"
+      ],
+      "text": "Concentration in a single asset class nears its maximum allocation can lead to reduced diversification, increasing portfolio risk. Moving the reduced class back towards the target maintains a balanced allocation, mitigating this risk. Keeping each class below its maximum allocation ensures diversified risk management.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Fixed income"
+      ],
+      "receiving": [
+        "Shares"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing Cash and Fixed income allocations, while increasing Shares. This rebalancing achieves a more stable asset mix, ensuring each class remains below its maximum allocation, thereby preserving the portfolio's overall diversity and risk management.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income"
+      ],
+      "receiving": [
+        "Cash",
+        "Shares"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing the concentration of fixed income assets. Moving the reduced class back towards the target achieves a more diversified portfolio, while keeping each class below its maximum allocation ensures a cautious approach to risk management.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash"
+      ],
+      "receiving": [
+        "Fixed income",
+        "Shares"
+      ],
+      "text": "Concentration in a single asset class, such as Cash, poses a risk to the overall portfolio. By rebalancing to a fixed safety margin below the maximum allocation, the proposal aims to mitigate this risk and maintain a diversified portfolio.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing Real estate's allocation to ensure a fixed safety margin below its maximum allocation. This helps mitigate potential risks associated with a concentration close to the maximum allocation.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income",
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash"
+      ],
+      "text": "A concentration close to the maximum allocation of fixed income and real estate poses a risk, as it may limit the portfolio's ability to adapt to changing market conditions. Rebalancing these classes towards the target achieves a more diversified and resilient portfolio.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Real estate"
+      ],
+      "receiving": [
+        "Fixed income"
+      ],
+      "text": "The proposal rebalances the portfolio by reducing Real estate allocation and increasing Fixed income allocation to maintain a fixed safety margin below the maximum allocation for each class. This ensures a stable asset mix and mitigates potential risks associated with over-concentration in a single class.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Real estate"
+      ],
+      "receiving": [
+        "Fixed income"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing Cash and Real estate allocations to allow Fixed income to grow. This rebalancing achieves a safer margin for each class, ensuring a more diversified portfolio. Keeping each class below its maximum allocation maintains stability.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash",
+        "Fixed income"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing Real estate's allocation to ensure a fixed safety margin below its maximum allocation. This rebalancing achieves a more stable asset mix, reducing risk and preserving the portfolio's overall performance. Keeping each class below its maximum allocation ensures diversification.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares",
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash"
+      ],
+      "text": "To maintain a balanced portfolio, the rebalancing proposal reduces Shares and Real estate to reallocate funds to Cash, which currently holds the majority. This ensures a concentration close to the maximum allocation of each class, promoting stability and reducing risk.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income",
+        "Shares",
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash"
+      ],
+      "text": "Concentration in a single asset class can pose risks, as it may not provide adequate diversification. By rebalancing to a fixed safety margin, the portfolio achieves a more balanced risk profile, reducing overall exposure to any one class. This helps maintain stability.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares",
+        "Real estate"
+      ],
+      "receiving": [
+        "Fixed income"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing the concentration of Shares and Real estate, which can lead to increased risk. By moving these classes back towards the target, the portfolio will be more diversified and better equipped to withstand market fluctuations.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Shares",
+        "Real estate"
+      ],
+      "receiving": [
+        "Fixed income"
+      ],
+      "text": "Concentration in a single asset class can pose risks, as it may leave the portfolio vulnerable to market fluctuations. By rebalancing to maintain a safety margin, the portfolio aims to mitigate this risk and ensure a more diversified asset allocation.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares",
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash",
+        "Fixed income"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing Shares and Real estate concentrations. By moving these classes back towards the target, the portfolio achieves a more diversified risk profile. Keeping each class below its maximum allocation ensures a stable foundation for the portfolio.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Real estate"
+      ],
+      "receiving": [
+        "Shares"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing Real estate's allocation to a concentration close to its maximum, allowing Shares to receive the excess funds. This rebalancing achieves a more diversified portfolio, ensuring each class remains below its maximum allocation.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Real estate"
+      ],
+      "receiving": [
+        "Shares"
+      ],
+      "text": "The proposal aims to rebalance the portfolio by reducing Cash and Real estate allocations to move them closer to their maximum allocations. This achieves a more optimal asset mix, reducing risk and increasing potential returns. Keeping each class below its maximum allocation maintains a balanced portfolio.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash",
+        "Shares"
+      ],
+      "text": "Concentrating too much in one asset class can lead to reduced diversification, increasing portfolio risk. By rebalancing to a fixed safety margin, we ensure each class remains at a healthy level, maintaining a balanced portfolio and mitigating potential losses. This targeted rebalancing helps preserve overall portfolio stability.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income",
+        "Real estate"
+      ],
+      "receiving": [
+        "Shares"
+      ],
+      "text": "Concentration in a single asset class can lead to significant losses if the market declines. By rebalancing to a fixed safety margin, the portfolio reduces risk and maintains a diversified structure. This ensures each class remains below its maximum allocation, preserving overall portfolio stability.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Fixed income",
+        "Real estate"
+      ],
+      "receiving": [
+        "Shares"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by rebalancing towards a fixed safety margin below the maximum allocation of each class. This ensures that no single class dominates the portfolio, reducing risk and maintaining diversification. Keeping each class below its maximum allocation ensures stability.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income",
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash",
+        "Shares"
+      ],
+      "text": "Concentrating too much in a single asset class can increase risk, so rebalancing towards a fixed safety margin helps maintain a balanced portfolio. By moving reduced classes back towards the target, the portfolio becomes more resilient to market fluctuations. This ensures each class remains manageable.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Real estate"
+      ],
+      "receiving": [
+        "Fixed income",
+        "Shares"
+      ],
+      "text": "Concentrating too much in one asset class can lead to reduced diversification, increasing portfolio risk. By rebalancing to a fixed safety margin, the portfolio achieves a more balanced risk profile, ensuring each class remains within a healthy range, promoting overall stability and resilience.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Real estate"
+      ],
+      "receiving": [
+        "Fixed income",
+        "Shares"
+      ],
+      "text": "The proposal aims to rebalance the portfolio by reducing Cash and Real estate allocations to maintain a safety margin below their maximum allocations. This ensures a stable foundation for the portfolio, allowing the other asset classes to grow and diversify.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Real estate"
+      ],
+      "receiving": [
+        "Cash",
+        "Fixed income",
+        "Shares"
+      ],
+      "text": "The proposal reduces Real estate allocation to bring the portfolio closer to its maximum allocation of each class, ensuring a more balanced risk profile. This adjustment allows for a more stable and diversified investment mix. Keeping each class below its maximum allocation maintains a cautious approach.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash"
+      ],
+      "receiving": [
+        "Real estate"
+      ],
+      "text": "The proposal reduces Cash allocation to maintain a concentration close to the maximum allocation of other asset classes. Moving Real estate back towards its target achieves a more diversified portfolio, while keeping Cash below its maximum allocation ensures liquidity and flexibility.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income"
+      ],
+      "receiving": [
+        "Real estate"
+      ],
+      "text": "Concentration in a particular asset class close to its maximum allocation can lead to reduced diversification, increasing portfolio risk. By rebalancing to a fixed safety margin, we aim to maintain a balanced portfolio, ensuring each class remains within a healthy range, promoting overall stability.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Fixed income"
+      ],
+      "receiving": [
+        "Real estate"
+      ],
+      "text": "Concentration in a single asset class close to its maximum allocation can lead to reduced diversification, increasing portfolio risk. By rebalancing to a fixed safety margin, we aim to maintain a balanced portfolio, ensuring each class remains within a healthy range, supporting overall portfolio resilience.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income"
+      ],
+      "receiving": [
+        "Cash",
+        "Real estate"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing the concentration of fixed income assets. Moving the reduced class back towards the target achieves a more diversified portfolio, while keeping each class below its maximum allocation ensures a cautious approach to risk management.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash"
+      ],
+      "receiving": [
+        "Fixed income",
+        "Real estate"
+      ],
+      "text": "Concentrating too much in one asset class can increase risk. By rebalancing to a fixed safety margin, the portfolio reduces exposure to Cash and moves more towards Fixed income and Real estate, achieving a more diversified and stable asset allocation.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares"
+      ],
+      "receiving": [
+        "Real estate"
+      ],
+      "text": "The proposal aims to rebalance the portfolio by reducing the Shares allocation to maintain a safety margin below its maximum allocation. This ensures the portfolio remains diversified and minimizes risk. Keeping each class below its maximum allocation maintains a balanced risk profile.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Shares"
+      ],
+      "receiving": [
+        "Real estate"
+      ],
+      "text": "Concentrating asset classes too closely to their maximum allocation can lead to reduced diversification, increasing portfolio risk. Rebalancing to a fixed safety margin below the maximum allocation for reduced classes helps maintain a balanced portfolio, while keeping receiving classes below their maximum ensures stability.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares"
+      ],
+      "receiving": [
+        "Cash",
+        "Real estate"
+      ],
+      "text": "Concentration in a single asset class, such as Shares, poses a risk to the portfolio's overall diversity. By rebalancing to a fixed safety margin below the maximum allocation, the portfolio aims to maintain a balanced risk profile and mitigate potential losses.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income",
+        "Shares"
+      ],
+      "receiving": [
+        "Real estate"
+      ],
+      "text": "The proposal aims to maintain a diversified portfolio by rebalancing towards a fixed safety margin below the maximum allocation of each class. This ensures that no single class dominates the portfolio, reducing risk and maintaining a balanced risk profile.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Fixed income",
+        "Shares"
+      ],
+      "receiving": [
+        "Real estate"
+      ],
+      "text": "Concentration in a single asset class close to its maximum allocation can lead to reduced diversification, increasing portfolio risk. Rebalancing by moving reduced classes back towards the target maintains a balanced portfolio, ensuring a stable risk profile. Keeping each class below its maximum allocation ensures consistent risk management.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income",
+        "Shares"
+      ],
+      "receiving": [
+        "Cash",
+        "Real estate"
+      ],
+      "text": "The proposal reduces Fixed income and Shares to rebalance the portfolio, as a high concentration of these classes can increase risk. By moving them back towards the target, the portfolio will maintain a safer allocation, reducing overall risk. Keeping each class below its maximum allocation ensures diversification.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares"
+      ],
+      "receiving": [
+        "Fixed income",
+        "Real estate"
+      ],
+      "text": "Concentration in a single asset class, such as Shares, poses a risk to the portfolio's overall diversity. By rebalancing to a fixed safety margin below the maximum allocation, the portfolio achieves a more balanced risk profile and reduces the impact of potential market downturns in Shares.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Shares"
+      ],
+      "receiving": [
+        "Fixed income",
+        "Real estate"
+      ],
+      "text": "The proposal aims to rebalance the portfolio by reducing Cash and Shares, and increasing Fixed income and Real estate. This maintains a concentration close to the maximum allocation, ensuring a balanced risk profile. Moving reduced classes back towards the target maintains stability and avoids over-allocation.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Shares"
+      ],
+      "receiving": [
+        "Cash",
+        "Fixed income",
+        "Real estate"
+      ],
+      "text": "Concentrating too much in one asset class can increase risk, so rebalancing to a fixed safety margin below maximum allocation helps maintain a diversified portfolio. Moving reduced classes back towards the target ensures a balanced mix, reducing overall portfolio risk.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash"
+      ],
+      "receiving": [
+        "Shares",
+        "Real estate"
+      ],
+      "text": "Concentrating too much in one asset class can increase risk, so rebalancing towards a fixed safety margin helps maintain a diversified portfolio. By moving Cash back towards its target, the portfolio becomes less reliant on a single class, reducing overall risk.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income"
+      ],
+      "receiving": [
+        "Shares",
+        "Real estate"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing the concentration of fixed income assets. Moving the reduced class back towards the target achieves a more diversified portfolio, while keeping each class below its maximum allocation ensures a cautious approach to risk management.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash",
+        "Fixed income"
+      ],
+      "receiving": [
+        "Shares",
+        "Real estate"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing Cash and Fixed income allocations, while increasing Shares and Real estate holdings. This rebalancing achieves a safer margin for each class, reducing risk and ensuring a more diversified portfolio.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Fixed income"
+      ],
+      "receiving": [
+        "Cash",
+        "Shares",
+        "Real estate"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing the concentration of fixed income assets. Moving the reduced class back towards the target ensures the portfolio remains diversified and aligned with the safety margin, promoting stability and long-term growth.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    },
+    {
+      "reduced": [
+        "Cash"
+      ],
+      "receiving": [
+        "Fixed income",
+        "Shares",
+        "Real estate"
+      ],
+      "text": "The proposal aims to maintain a balanced portfolio by reducing Cash allocation and rebalancing the other classes towards a fixed safety margin. This ensures a stable foundation and allows the other asset classes to grow without excessive risk. It also prevents over-reliance on any single class.",
+      "model": "llama3.2:3b",
+      "promptVersion": "2026-12-01.3",
+      "generatedOn": "2026-12-08"
+    }
+  ]
+}

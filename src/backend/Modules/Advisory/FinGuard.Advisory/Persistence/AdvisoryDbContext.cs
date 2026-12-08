@@ -29,6 +29,8 @@ public sealed class AdvisoryDbContext(DbContextOptions<AdvisoryDbContext> option
             advisory.Property(a => a.RefinementReason).HasMaxLength(32);
             advisory.Property(a => a.ModelId).HasMaxLength(64);
             advisory.Property(a => a.AiContext);
+            advisory.Property(a => a.ContextSource).HasConversion<string>().HasMaxLength(16);
+            advisory.Property(a => a.ContextReviewed).HasDefaultValue(false);
             // A system column: no schema change, PostgreSQL bumps it on every update (Npgsql concurrency tokens).
             advisory.Property(a => a.Version).IsRowVersion().HasColumnName("xmin").HasColumnType("xid");
         });

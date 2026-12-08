@@ -70,7 +70,7 @@ public sealed class FoundryNarratorTests
             ["ConnectionStrings:foundry-narrator"] = FoundryConnectionString,
         }));
 
-        Assert.Contains("exactly one narrator model", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("exactly one narrator provider", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -110,6 +110,8 @@ static void AddComposeHosting(IDistributedApplicationBuilder builder, IResourceB
 
     api.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
         .WithEnvironment("ForwardedHeaders__KnownNetworks", ComposeSettings.Subnet)
+        // AI context from the precomputed catalog (ADR-0023): no model and no key on the host.
+        .WithEnvironment("Advisory__Catalog__Enabled", "true")
         // Same origin through web: no CORS (an empty Cors__AllowedOrigins allows no cross-origin caller).
         .PublishAsDockerComposeService((_, service) =>
         {

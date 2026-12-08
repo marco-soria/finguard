@@ -11,6 +11,7 @@ services:
       Authentication__Schemes__Bearer__Audience: "${ENTRA_API_CLIENT_ID}"
       ASPNETCORE_ENVIRONMENT: "Production"
       ForwardedHeaders__KnownNetworks: "10.89.0.0/24"
+      Advisory__Catalog__Enabled: "true"
     expose:
       - "8080"
     networks:

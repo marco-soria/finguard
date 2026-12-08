@@ -50,14 +50,15 @@ public sealed class ComposePublishModelTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Api_ComposeTarget_HasNoModelProvider()
+    public async Task Api_ComposeTarget_UsesTheCatalogProviderAndNoModel()
     {
         var environment = await PublishEnvironmentAsync("api");
 
-        // Template only (ADR-0014, D-456 revised): no narrator connection, so AddNarratorModel registers no model and the
-        // advisory comes from the TemplateNarrator (FoundryNarratorTests.AddNarratorModel_NoConnection_RegistersTemplateOnly).
+        // Precomputed AI context (ADR-0023): the catalog provider only. No narrator connection and no model resource,
+        // so nothing in Compose can call a model (ContextCatalogTests.AddNarratorModel_CatalogOnly_*).
         Assert.DoesNotContain(environment.Keys, k => k.StartsWith("ConnectionStrings__", StringComparison.Ordinal) && k != "ConnectionStrings__finguard");
-        Assert.DoesNotContain(environment.Keys, k => k.StartsWith("Advisory__", StringComparison.Ordinal));
+        Assert.Equal(["Advisory__Catalog__Enabled"], environment.Keys.Where(k => k.StartsWith("Advisory__", StringComparison.Ordinal)));
+        Assert.Equal("true", environment["Advisory__Catalog__Enabled"]);
         Assert.DoesNotContain(_model.Resources, r => r.Name is "ollama" or "foundry" or "narrator" or "foundry-narrator");
     }
 

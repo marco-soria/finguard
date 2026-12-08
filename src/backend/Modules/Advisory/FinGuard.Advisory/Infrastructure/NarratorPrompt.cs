@@ -40,11 +40,20 @@ public static class NarratorPrompt
     public static string Input(AdvisoryFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
+        return Input(
+            facts.Classes.Select(c => c.Name),
+            facts.Classes.Where(c => c.Change < 0m).Select(c => c.Name),
+            facts.Classes.Where(c => c.Change > 0m).Select(c => c.Name));
+    }
+
+    /// <summary>The same input from class names alone: the offline catalog generator sends exactly this (ADR-0023).</summary>
+    public static string Input(IEnumerable<string> assetClasses, IEnumerable<string> reduced, IEnumerable<string> receiving)
+    {
         var input = new
         {
-            assetClasses = facts.Classes.Select(c => c.Name).ToArray(),
-            reducedClasses = facts.Classes.Where(c => c.Change < 0m).Select(c => c.Name).ToArray(),
-            receivingClasses = facts.Classes.Where(c => c.Change > 0m).Select(c => c.Name).ToArray(),
+            assetClasses = assetClasses.ToArray(),
+            reducedClasses = reduced.ToArray(),
+            receivingClasses = receiving.ToArray(),
             rebalancingTarget = TargetInWords,
         };
         return JsonSerializer.Serialize(input, Json);
