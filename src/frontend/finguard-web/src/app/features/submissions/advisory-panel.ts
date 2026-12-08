@@ -10,7 +10,12 @@ import {
   untracked,
 } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { ADVISORY_NOT_FOUND, AdvisoryApi, AdvisoryResponse } from '../../core/api/advisory-api';
+import {
+  ADVISORY_NOT_FOUND,
+  AdvisoryApi,
+  AdvisoryResponse,
+  ContextSource,
+} from '../../core/api/advisory-api';
 import { errorMessage } from '../../core/http/problem-details.interceptor';
 import { NOT_FOUND_RETRY_DELAYS_MS, retryWhileNotFound } from '../../shared/retry-while-not-found';
 
@@ -31,14 +36,27 @@ export interface AiContext {
  * accepted, and only with a text and a model.
  */
 export function aiContextOf(advisory: AdvisoryResponse): AiContext | null {
-  const { narrator, refinement, aiContext, model } = advisory;
+  const { narrator, refinement, aiContext, model, contextSource, contextReviewed } = advisory;
   if (narrator !== 'Template' || refinement !== 'Accepted' || !aiContext || !model) {
     return null;
   }
   return {
     text: aiContext,
-    label: `Written by an AI model (${model}). It contains no figures or statuses; all figures above come from the evaluation.`,
+    label: `${authorOf(model, contextSource, contextReviewed)} ${NO_FIGURES_TEXT}`,
   };
+}
+
+const NO_FIGURES_TEXT =
+  'It contains no figures or statuses; all figures above come from the evaluation.';
+
+/** Who wrote the paragraph (ADR-0023): a live model, or a precomputed catalog that says "reviewed" only once it was. */
+function authorOf(model: string, source: ContextSource | null, reviewed: boolean): string {
+  if (source !== 'Catalog') {
+    return `Written by an AI model (${model}).`;
+  }
+  return reviewed
+    ? `Written offline by an AI model (${model}) and reviewed.`
+    : `Written offline by an AI model (${model}).`;
 }
 
 /** The narrative of an evaluation (D-257). Paragraphs are plain text, shown by interpolation only (D-253). */
