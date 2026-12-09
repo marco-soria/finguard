@@ -3,6 +3,34 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-09 (session 55: V2 closed, V3 planning; Part A2 VPS deploy)
+
+Branch `feat/vps-deploy`. Brief `docs/briefs/brief-v3-ci-deploy-backups-monitoring.md`, Part A2 (Part A1 merged in
+`marcosoria-infra` as `d03b584`).
+
+### Planning decisions (session 55)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-502 | V2 closed: both apps live on `ms-prod-1` (FinGuard `057c8fd…`, VestAlign `c2bb5ce…`), verify-release 8/8 each, networks and ports as designed, real-IP rate limiting proven (R-69 closed) | Owner report 2026-12-09 |
+| D-503 | HTTP→HTTPS redirect configured on Traefik's `web` entrypoint in Dokploy's `traefik.yml`; documented in `marcosoria-infra` | Manual change in V2 |
+| D-504 | CI deploy per app repo after the image push, through Tailscale (`tag:ci` → `ms-prod-1:3000` only) and Dokploy's API, verified by SHA + health with the infra repo script | Notes 09–10 |
+| D-505 | Dokploy `IMAGE_TAG=main`; rollback by full SHA; supersedes D-501 for normal deploys | |
+| D-506 | Backups: R2 `ms-prod-backups`, daily per database + Dokploy Web Server with encryption key, lock 7 d / keep 8, freshness check in GitHub Actions, one restore drill per database | Notes 11–12 |
+| D-507 | UptimeRobot on `/health` for both apps; monthly maintenance checklist | Note 13 |
+| D-508 | FinGuard api `mem_limit` 768m (330 MiB at rest on the VPS) | Watch in maintenance |
+| R-74 | Still open: 11 MB was rejected by the API (413) as designed; a ~9 MB upload time through Traefik is measured in B8 | |
+
+### Implementation decisions (Part A2)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-509 | `images.yml` `deploy` job: `needs: images`, runs on `workflow_run` or `workflow_dispatch` with `deploy: true`, environment `production`, concurrency `ms-prod-finguard` without cancelling. `DEPLOY_ENABLED` is read by the first step, not a job-level `if` (environment variables are not available there); the step writes "disabled", "stale commit" or "Deploying <sha>" to the summary. Tailscale action v4.4.0 by SHA (OAuth, `tag:ci`; the action creates the key with `ephemeral=true&preauthorized=true`); Dokploy `POST /api/compose.deploy` with the `x-api-key` header and `curl --fail-with-body`; `verify-release.ps1` from `marcosoria-infra` at `d03b584` with `-WaitSeconds 300`, receipt in the summary | `docs/runbooks/vps-deploy.md`; contract row 14 met |
+
+### Results
+- actionlint (pinned image) clean. No workflow run, no call to Tailscale, Dokploy or the VPS: the owner checks the first
+  run in B4.
+- Preflight: `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` newest 17.x is 17.0.1 (pinned, no change);
+  `CommunityToolkit.Aspire.OllamaSharp` 17.0.0 needs `Microsoft.Extensions.AI` 11.0.0, so it stays on 13.6.1.
+
 ## Delta 2026-12-08 (session 52: first real `images.yml` run after #61)
 
 Branch `fix/images-move-main`. The first run after the merge failed closed in "Move main and record the digests":

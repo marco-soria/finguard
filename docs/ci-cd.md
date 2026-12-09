@@ -18,6 +18,12 @@ Dependabot (`.github/dependabot.yml`) opens weekly grouped minor/patch updates f
 (`npm` ecosystem, which reads `pnpm-lock.yaml`). Web app majors of Angular, angular-eslint and TypeScript are ignored
 (they go through `ng update`), and a 3-day cooldown keeps PRs past pnpm 11's `minimumReleaseAge` (D-46, R-12).
 
+## Images and VPS deploy (`.github/workflows/images.yml`)
+After CI succeeds for a push to `main`, the `images` job builds, smoke-tests and pushes both images (full-SHA tag and
+`main`). The `deploy` job then deploys to the VPS through Tailscale and Dokploy and verifies the live SHA, gated by the
+environment variable `DEPLOY_ENABLED` and the head of `main` (D-504, D-509). Details and rollback:
+`docs/runbooks/vps-deploy.md`.
+
 ## CD (`.github/workflows/cd.yml`)
 A manual deploy of the Api to Azure Container Apps (ADR-0017). One-time setup: `docs/runbooks/azure-setup.md`.
 
