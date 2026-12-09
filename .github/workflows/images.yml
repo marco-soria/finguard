@@ -3,13 +3,19 @@ name: images
 # Builds the api and web images once, smoke-tests those exact images, then pushes them to GHCR (ADR-0021, ADR-0022,
 # D-455, D-482). Tags: the full commit SHA (immutable, never overwritten) and `main`; never `latest`. linux/amd64 only
 # (D-473). Only GITHUB_TOKEN. Runs only after the CI workflow succeeded for a push to main, on the commit CI tested; or
-# by hand.
+# by hand. The `deploy` job then rolls the VPS forward through Tailscale and Dokploy and verifies the live SHA (D-504,
+# docs/runbooks/vps-deploy.md).
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to the VPS after the push (only when the commit is still the head of main)
+        type: boolean
+        default: false
 
 concurrency:
   group: images-${{ github.ref }}
@@ -152,3 +158,93 @@ jobs:
             fi
             echo "- \`${image}:${IMAGE_SHA}\` (also \`main\`): \`${digest}\`" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  deploy:
+    # After a green images job: on every CI-triggered run, or by hand with `deploy: true`. Environment variables are not
+    # available to a job-level `if`, so DEPLOY_ENABLED (environment `production`) is read by the gate step (D-509).
+    needs: images
+    if: github.event_name == 'workflow_run' || inputs.deploy
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: ms-prod-finguard
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      IMAGE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Gate (enabled, still the head of main)
+        id: gate
+        env:
+          DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "### Deploy" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$DEPLOY_ENABLED" != true ]; then
+            echo "Skipped: disabled (DEPLOY_ENABLED is not 'true')." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          head=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)
+          if [ "$head" != "$IMAGE_SHA" ]; then
+            echo "Skipped: stale commit \`${IMAGE_SHA}\` is not the head of main (\`${head}\`); a newer run deploys." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Deploying \`${IMAGE_SHA}\`." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      # Ephemeral, preauthorized node tagged tag:ci; the tailnet ACL lets tag:ci reach only ms-prod-1:3000 (INF repo).
+      - name: Join the tailnet
+        if: steps.gate.outputs.go == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      # Dokploy pulls IMAGE_TAG=main (pull_policy: always), which images just moved to this SHA (D-505).
+      - name: Deploy through Dokploy
+        if: steps.gate.outputs.go == 'true'
+        env:
+          DOKPLOY_HOST: ${{ vars.DOKPLOY_HOST }}
+          DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+        run: |
+          jq -n --arg id "$DOKPLOY_COMPOSE_ID" '{composeId: $id}' \
+            | curl --fail-with-body --silent --show-error --max-time 60 \
+                -X POST "http://${DOKPLOY_HOST}:3000/api/compose.deploy" \
+                -H "x-api-key: ${DOKPLOY_API_KEY}" \
+                -H 'Content-Type: application/json' \
+                --data-binary @-
+          echo
+          echo "Dokploy accepted the deploy." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out the release verification script
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: marco-soria/marcosoria-infra
+          ref: d03b5843d346242ad469be6ca164f3de195c7835 # main after A1 (#2): verify-release.ps1 with -WaitSeconds
+          path: infra
+          persist-credentials: false
+
+      # Polls both version endpoints and /health until they serve this SHA (up to 300 s), then runs the eight checks.
+      - name: Verify the live release
+        if: steps.gate.outputs.go == 'true'
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          set +e
+          pwsh -NoProfile -File infra/scripts/verify-release.ps1 -Url "$APP_URL" -Sha "$IMAGE_SHA" -WaitSeconds 300 2>&1 \
+            | tee receipt.txt
+          code=${PIPESTATUS[0]}
+          {
+            echo "#### Release verification (exit ${code})"
+            echo '```'
+            cat receipt.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
