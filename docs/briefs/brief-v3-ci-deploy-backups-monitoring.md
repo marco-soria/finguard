@@ -18,43 +18,49 @@ Order: **B1–B3 first** (credentials exist before workflows use them), then A1/
 ---
 
 ## Shared decisions (all parts)
-| Topic | Decision | Rejected |
-| --- | --- | --- |
-| Deploy trigger | Each app's `images.yml` gets a final `deploy` job, after the push and only on `workflow_run` from `main` (not on manual dispatch unless an input `deploy: true`). Concurrency group `ms-prod-<app>`, `cancel-in-progress: false` | A separate deploy repo/workflow |
-| Head-of-main gate | Before deploying, the job checks the commit is still the head of `main`; otherwise it skips (a newer run will deploy) | Deploying stale runs |
-| Network path | `tailscale/github-action` with an OAuth client, tag `tag:ci`, ephemeral node; ACL: `tag:ci` may reach only `ms-prod-1:3000` (tests deny 22 and 5432) | Public Dokploy webhook |
-| Dokploy call | `POST http://ms-prod-1:3000/api/compose.deploy` with the app's `composeId` and an API key per app repo (`DOKPLOY_API_KEY` secret, with expiry) | Shared key across repos |
-| Image tag | Dokploy env `IMAGE_TAG=main` (moving tag, `pull_policy: always`); **rollback** = set `IMAGE_TAG` to a previous full SHA in Dokploy and redeploy, then back to `main` (supersedes D-501's "manual SHA" for normal deploys) | CI editing Dokploy env vars through the API |
-| Verification | The job checks out `marco-soria/marcosoria-infra` at a pinned commit and runs `scripts/verify-release.ps1 -Url <APP_URL> -Sha <full sha> -WaitSeconds 300` (polls until the SHA matches and `/health` is 200, then the 8 checks). The job fails otherwise; receipt in the job summary | Trusting "API accepted" |
-| Secrets / variables per app repo | Secrets `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DOKPLOY_API_KEY`; variables `DEPLOY_ENABLED` (`true` to deploy), `DOKPLOY_HOST` (`ms-prod-1`), `DOKPLOY_COMPOSE_ID`, `APP_URL`; all in a GitHub environment `production` | |
-| Backups | Cloudflare R2 bucket `ms-prod-backups` (private, Standard), token Object Read & Write for that bucket only, with expiry; **bucket lock 7 days, keep 8 daily**. Dokploy: destination R2 (`auto` region) → Compose `platform` → Backups: two jobs (database `finguard`, database `vestalign`, superuser), daily 08:00 UTC, prefixes `postgres/finguard/` and `postgres/vestalign/`; Web Server backup daily 08:30 UTC to `dokploy/` **with encryption key** | Volume snapshots only |
-| Backup freshness | `marcosoria-infra` workflow `backup-freshness.yml` (daily 12:00 UTC + manual): with a **read-only** R2 token, fails if the newest object under each prefix is older than 26 h or empty; GitHub emails you on failure | Trusting the schedule |
-| Restore proof | One drill per database into `<db>_verify` (never the live db), compare row counts with a pre-backup receipt, drop the scratch db; recorded in `docs/runbooks/restore-drill.md` with the date | |
-| Monitoring | UptimeRobot (free): HTTPS keyword-free monitors on `https://<app>/health` for both apps, 5-minute interval, alert by email; DOWN and UP test alerts confirmed | Self-hosted monitor on the same VPS |
-| Memory | Raise FinGuard api `mem_limit` to **768m** (it sat at 330 MiB of 512 at rest on the VPS, 64 %); others unchanged | |
-| Traefik redirect | The HTTP→HTTPS entrypoint redirect added by hand in Dokploy's `traefik.yml` (V2) is documented in `marcosoria-infra/docs/runbooks/traefik.md` with the exact snippet; covered by the Web Server backup | Leaving it undocumented |
+
+| Topic                            | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Rejected                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Deploy trigger                   | Each app's `images.yml` gets a final `deploy` job, after the push and only on `workflow_run` from `main` (not on manual dispatch unless an input `deploy: true`). Concurrency group `ms-prod-<app>`, `cancel-in-progress: false`                                                                                                                                                                                                                          | A separate deploy repo/workflow             |
+| Head-of-main gate                | Before deploying, the job checks the commit is still the head of `main`; otherwise it skips (a newer run will deploy)                                                                                                                                                                                                                                                                                                                                     | Deploying stale runs                        |
+| Network path                     | `tailscale/github-action` with an OAuth client, tag `tag:ci`, ephemeral node; ACL: `tag:ci` may reach only `ms-prod-1:3000` (tests deny 22 and 5432)                                                                                                                                                                                                                                                                                                      | Public Dokploy webhook                      |
+| Dokploy call                     | `POST http://ms-prod-1:3000/api/compose.deploy` with the app's `composeId` and an API key per app repo (`DOKPLOY_API_KEY` secret, with expiry)                                                                                                                                                                                                                                                                                                            | Shared key across repos                     |
+| Image tag                        | Dokploy env `IMAGE_TAG=main` (moving tag, `pull_policy: always`); **rollback** = set `IMAGE_TAG` to a previous full SHA in Dokploy and redeploy, then back to `main` (supersedes D-501's "manual SHA" for normal deploys)                                                                                                                                                                                                                                 | CI editing Dokploy env vars through the API |
+| Verification                     | The job checks out `marco-soria/marcosoria-infra` at a pinned commit and runs `scripts/verify-release.ps1 -Url <APP_URL> -Sha <full sha> -WaitSeconds 300` (polls until the SHA matches and `/health` is 200, then the 8 checks). The job fails otherwise; receipt in the job summary                                                                                                                                                                     | Trusting "API accepted"                     |
+| Secrets / variables per app repo | Secrets `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DOKPLOY_API_KEY`; variables `DEPLOY_ENABLED` (`true` to deploy), `DOKPLOY_HOST` (`ms-prod-1`), `DOKPLOY_COMPOSE_ID`, `APP_URL`; all in a GitHub environment `production`                                                                                                                                                                                                                                |                                             |
+| Backups                          | Cloudflare R2 bucket `ms-prod-backups` (private, Standard), token Object Read & Write for that bucket only, with expiry; **bucket lock 7 days, keep 8 daily**. Dokploy: destination R2 (`auto` region) → Compose `platform` → Backups: two jobs (database `finguard`, database `vestalign`, superuser), daily 08:00 UTC, prefixes `postgres/finguard/` and `postgres/vestalign/`; Web Server backup daily 08:30 UTC to `dokploy/` **with encryption key** | Volume snapshots only                       |
+| Backup freshness                 | `marcosoria-infra` workflow `backup-freshness.yml` (daily 12:00 UTC + manual): with a **read-only** R2 token, fails if the newest object under each prefix is older than 26 h or empty; GitHub emails you on failure                                                                                                                                                                                                                                      | Trusting the schedule                       |
+| Restore proof                    | One drill per database into `<db>_verify` (never the live db), compare row counts with a pre-backup receipt, drop the scratch db; recorded in `docs/runbooks/restore-drill.md` with the date                                                                                                                                                                                                                                                              |                                             |
+| Monitoring                       | UptimeRobot (free): HTTPS keyword-free monitors on `https://<app>/health` for both apps, 5-minute interval, alert by email; DOWN and UP test alerts confirmed                                                                                                                                                                                                                                                                                             | Self-hosted monitor on the same VPS         |
+| Memory                           | Raise FinGuard api `mem_limit` to **768m** (it sat at 330 MiB of 512 at rest on the VPS, 64 %); others unchanged                                                                                                                                                                                                                                                                                                                                          |                                             |
+| Traefik redirect                 | The HTTP→HTTPS entrypoint redirect added by hand in Dokploy's `traefik.yml` (V2) is documented in `marcosoria-infra/docs/runbooks/traefik.md` with the exact snippet; covered by the Web Server backup                                                                                                                                                                                                                                                    | Leaving it undocumented                     |
 
 ---
 
 ## Part A1 — `marcosoria-infra` (Claude Code)
+
 Prompt: `Read docs/briefs/brief-v3-ci-deploy-backups-monitoring.md and execute Part A1. Present your plan first and wait for my approval.`
 Branch `feat/v3-ops`; PR title `feat: add deploy verification polling, backup freshness checks and operations runbooks`.
+
 1. `verify-release.ps1`: add `-WaitSeconds` (poll version + health until match or timeout), keep the 8 checks; Pester tests for the polling with mocked HTTP.
 2. `.github/workflows/backup-freshness.yml` + `scripts/backup-freshness.ps1` (S3 API listing via a pinned tool or the AWS CLI preinstalled on runners; read-only R2 credentials from secrets `R2_RO_ACCESS_KEY_ID`, `R2_RO_SECRET_ACCESS_KEY`, variable `R2_ENDPOINT`, bucket `ms-prod-backups`; prefixes as above; threshold 26 h; size > 0). Tests with sample listings.
 3. `tailscale/policy.hujson`: the ACL as documentation-as-code (owners → all; `tag:ci` → `ms-prod-1:3000` only; tests that deny `ms-prod-1:22`, `ms-prod-1:5432`); README says it is pasted by the owner.
 4. `apps/finguard/docker-compose.yml`: api `mem_limit: 768m`.
 5. Runbooks: `docs/runbooks/v3-ops.md` (the Part B steps in English), `restore-drill.md`, `traefik.md`, `maintenance.md` (monthly checklist from note 13: backups fresh, disk/RAM, `apt` updates, reboot check, Dokploy release notes before upgrades, verify both apps).
 6. `docs/decisions.md`: INF IDs for the shared decisions above.
-Tests: Pester (verify polling, freshness classification), actionlint, compose config. Never call R2, Tailscale or Dokploy.
+   Tests: Pester (verify polling, freshness classification), actionlint, compose config. Never call R2, Tailscale or Dokploy.
 
 ## Part A2 — `finguard` (Claude Code)
+
 Prompt: `Read docs/briefs/brief-v3-ci-deploy-backups-monitoring.md and execute Part A2. Present your plan first and wait for my approval.`
 Branch `feat/vps-deploy`; PR title `ci: deploy to the VPS through Tailscale and verify the live release`.
+
 1. `images.yml`: `deploy` job as in "Shared decisions" (environment `production`, `if: vars.DEPLOY_ENABLED == 'true'`, head-of-main gate, Tailscale action pinned by SHA with current docs, Dokploy call with `curl --fail-with-body`, verification via the infra repo script at a pinned commit, receipt in the summary). Actions pinned by SHA; actionlint.
 2. Docs: `docs/runbooks/vps-deploy.md` (how a deploy runs, how to roll back by SHA in Dokploy), contract "FinGuard status" row 14 → deployment step met; README "Live demo" back to `https://finguard.marcosoria.dev` (VPS); decisions delta.
 3. No secrets or ids in files. Never run workflows.
 
 ## Part A3 — spec for VestAlign (paste into the VestAlign project)
+
 ```text
 FinGuard planning — V3 spec for VestAlign (same as FinGuard Part A2)
 Add a `deploy` job to images.yml: runs after the push on workflow_run from main (manual dispatch only with input
@@ -116,13 +122,16 @@ prospecto de ~9 MB (debajo del límite) y anota cuánto tardó; si pasa de ~40 s
 ---
 
 ## Decisions delta (session 55: V2 closed, V3 planning)
-| ID | Decision | Notes |
-| --- | --- | --- |
+
+| ID    | Decision                                                                                                                                                                                  | Notes                   |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | D-502 | V2 closed: both apps live on `ms-prod-1` (FinGuard `057c8fd…`, VestAlign `c2bb5ce…`), verify-release 8/8 each, networks and ports as designed, real-IP rate limiting proven (R-69 closed) | Owner report 2026-12-09 |
-| D-503 | HTTP→HTTPS redirect configured on Traefik's `web` entrypoint in Dokploy's `traefik.yml`; documented in `marcosoria-infra` | Manual change in V2 |
-| D-504 | CI deploy per app repo after the image push, through Tailscale (`tag:ci` → `ms-prod-1:3000` only) and Dokploy's API, verified by SHA + health with the infra repo script | Notes 09–10 |
-| D-505 | Dokploy `IMAGE_TAG=main`; rollback by full SHA; supersedes D-501 for normal deploys | |
-| D-506 | Backups: R2 `ms-prod-backups`, daily per database + Dokploy Web Server with encryption key, lock 7 d / keep 8, freshness check in GitHub Actions, one restore drill per database | Notes 11–12 |
-| D-507 | UptimeRobot on `/health` for both apps; monthly maintenance checklist | Note 13 |
-| D-508 | FinGuard api `mem_limit` 768m (330 MiB at rest on the VPS) | Watch in maintenance |
-| R-74 | Still open: 11 MB was rejected by the API (413) as designed; a ~9 MB upload time through Traefik is measured in B8 | |
+| D-503 | HTTP→HTTPS redirect configured on Traefik's `web` entrypoint in Dokploy's `traefik.yml`; documented in `marcosoria-infra`                                                                 | Manual change in V2     |
+| D-504 | CI deploy per app repo after the image push, through Tailscale (`tag:ci` → `ms-prod-1:3000` only) and Dokploy's API, verified by SHA + health with the infra repo script                  | Notes 09–10             |
+| D-505 | Dokploy `IMAGE_TAG=main`; rollback by full SHA; supersedes D-501 for normal deploys                                                                                                       |                         |
+| D-506 | Backups: R2 `ms-prod-backups`, daily per database + Dokploy Web Server with encryption key, lock 7 d / keep 8, freshness check in GitHub Actions, one restore drill per database          | Notes 11–12             |
+| D-507 | UptimeRobot on `/health` for both apps; monthly maintenance checklist                                                                                                                     | Note 13                 |
+| D-508 | FinGuard api `mem_limit` 768m (330 MiB at rest on the VPS)                                                                                                                                | Watch in maintenance    |
+| R-74  | Still open: 11 MB was rejected by the API (413) as designed; a ~9 MB upload time through Traefik is measured in B8                                                                        |                         |
+
+TEST FOR V3B4
