@@ -64,7 +64,7 @@ size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the j
 | 15  | **Version endpoint**: The full commit SHA is baked into every image at build time. The entry container serves `/version.json` and the api serves a version endpoint (FinGuard: `/api/v1/version`), both anonymous, returning only `{ "sha": "<40 chars>" }`. The deploy verification compares both with the expected SHA. | Anyone can prove which commit is live |
 | 16  | **Build once, smoke, publish**: CI builds each image once, smoke-tests that exact image (health, entry, version), then publishes it with an immutable full-SHA tag (never overwritten) and a moving tag, and records the digest. Nothing is built on the VPS. | The published image is the tested one |
 
-## FinGuard status (after Brief #31)
+## FinGuard status (after V3)
 
 | #   | Status | Where / what is left |
 | --- | --- | --- |
@@ -81,8 +81,8 @@ size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the j
 | 11  | Met | Non-root (web uid 101, api uid 1654), multi-stage pnpm build, every base image pinned by digest (the api's `ContainerBaseImage` keeps the tag beside the digest); sizes web 61 MB, api 239 MB |
 | 12  | Measured, no threshold | No in-process model and no model container; the AI context comes from the precomputed catalog, which is data only (ADR-0023). `compose-smoke.ps1` prints `docker stats` for the api: about 84 MiB after startup, migrations and the smoke requests (three runs, 2026-12-05). Real load and `mem_limit`: V1 |
 | 13  | Met | Rate limits on by default (120 reads, 20 anonymous, 10 uploads per minute), upload 5 MB (nginx 6 MB envelope) |
-| 14  | Met | `images.yml` runs on `workflow_run` of CI, only when CI succeeded for a push to `main` in this repository, and builds the commit CI tested (full-SHA and `main` tags, linux/amd64); also `workflow_dispatch`. Deployment step in V3 |
-| 15  | Met | Both images take the full SHA at build time (api `-p:FinGuardSha`, web `--build-arg FINGUARD_SHA`; `dev` locally) and carry it as the `org.opencontainers.image.revision` label. `web` serves `/version.json`, the api `GET /api/v1/version` (anonymous, rate-limited like other anonymous requests, `Cache-Control: no-store`). Deploy verification against them: V3 |
+| 14  | Met | `images.yml` runs on `workflow_run` of CI, only when CI succeeded for a push to `main` in this repository, and builds the commit CI tested (full-SHA and `main` tags, linux/amd64); also `workflow_dispatch`. Deployment step: the `deploy` job runs after the push (gate `DEPLOY_ENABLED` and head of `main`), reaches Dokploy through Tailscale (`tag:ci`) and verifies the live SHA with `verify-release.ps1 -WaitSeconds 300` (`docs/runbooks/vps-deploy.md`) |
+| 15  | Met | Both images take the full SHA at build time (api `-p:FinGuardSha`, web `--build-arg FINGUARD_SHA`; `dev` locally) and carry it as the `org.opencontainers.image.revision` label. `web` serves `/version.json`, the api `GET /api/v1/version` (anonymous, rate-limited like other anonymous requests, `Cache-Control: no-store`). Every CI deploy verifies both against the expected SHA (`verify-release.ps1`) |
 | 16  | Met | `images.yml` builds both images once into the runner's engine, runs `scripts/compose-smoke.ps1` against those images (health, entry, both version endpoints and labels equal the SHA), then pushes the full-SHA tag and `main` from that same image, checked to share one digest; digests in the job summary. An existing full-SHA tag is reused, never overwritten; a registry error fails the job (`scripts/ghcr-tag-state.sh`) |
 
 ## Identity for VestAlign

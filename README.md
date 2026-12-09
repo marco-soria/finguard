@@ -6,7 +6,7 @@ global maximum-allocation limits per asset class (`cash`, `fixed_income`, `share
 `breached`, raises alerts near the limits and produces a rebalancing advisory: a deterministic proposal explained by
 an AI narrative. It is a portfolio project built local-first, at near-zero cost until the Azure phase.
 
-Live demo: offline since December 2026 (Phase 5 on Azure is archived; see the videos). It returns with Phase 6.
+Live demo: [finguard.marcosoria.dev](https://finguard.marcosoria.dev) (VPS, deployed from `main` by CI).
 
 **Videos:** [Product demo](https://youtu.be/Cl98ECnwa0U) · [Technical deep dive](https://youtu.be/IaAAjGTLA6k)
 
@@ -185,7 +185,8 @@ replicas the effective limit is N times the configured one.
 
 ## Azure
 
-Live demo: offline since December 2026 (Phase 5 on Azure is archived; see the videos). It returns with Phase 6.
+Live demo: [finguard.marcosoria.dev](https://finguard.marcosoria.dev) runs on a VPS ([VPS deploy runbook](docs/runbooks/vps-deploy.md)).
+The Azure deployment below is archived (Phase 5).
 The Azure version is the release `v1.0.0-azure`; the deploy below stays reproducible with the
 [setup runbook](docs/runbooks/azure-setup.md) and is guarded by the repository variable `AZURE_DEPLOY_ENABLED`.
 
