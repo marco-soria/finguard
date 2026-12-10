@@ -42,6 +42,36 @@ Rollback is by full SHA in Dokploy, never by editing the workflow:
    next merge deploy). While `IMAGE_TAG` holds a SHA, CI deploys keep redeploying that SHA and their verification
    fails; set `DEPLOY_ENABLED=false` if the rollback must hold for a while.
 
+## Base image digest and vulnerable packages
+The api image's base is pinned by digest in `ContainerBaseImage` (`src/backend/FinGuard.Api/FinGuard.Api.csproj`).
+Dependabot does not update it. Bump it on every .NET runtime security fix and in each majors review:
+1. Resolve the current multi-arch manifest digest of the tag:
+   `docker buildx imagetools inspect mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra` (the top `Digest:`).
+2. Prove the runtime version behind it:
+   `docker pull mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@<digest>`, then
+   `docker image inspect mcr.microsoft.com/dotnet/aspnet@<digest> --format '{{range .Config.Env}}{{println .}}{{end}}'`
+   and check `DOTNET_VERSION` and `ASPNET_VERSION`.
+3. Replace only the `@sha256:…` part in `ContainerBaseImage`; keep the tag before it and update the "resolved" date and
+   runtime version in the comment beside it.
+4. Run `pwsh scripts/compose-smoke.ps1` (it builds the api image on the new base and checks it starts), then open a PR.
+   The merge publishes and deploys as in "How a deploy runs".
+
+Vulnerable NuGet packages have two guards, because they read different data:
+- NuGetAudit (`Directory.Build.props`, `NuGetAuditMode` `all`) reads NuGet's vulnerability database during restore.
+  Low and moderate advisories (NU1901, NU1902) stay warnings; high and critical ones (NU1903, NU1904) fail restore and
+  build, locally and in CI.
+- `scripts/check-vulnerable-packages.ps1` (CI `backend` job, after restore) reads the per-package metadata through
+  `dotnet list FinGuard.slnx package --vulnerable --include-transitive --format json`. It fails on High or Critical,
+  lists Low and Moderate as warnings in the job summary, and fails closed when the source cannot be reached.
+The database can lag the metadata: on 2026-12-09 GHSA-jhxf-6qff-p2jg was in the metadata only, so restore passed and
+only `dotnet list` found it (D-515). Fix a finding by raising the package, or by a transitive pin in
+`Directory.Packages.props` (the "Security pins" group). Run the script locally after `dotnet restore`.
+
+Emergency escape hatch: if a high or critical advisory has no fix yet and blocks an urgent change, suppress only that
+advisory in `Directory.Build.props` with `<NuGetAuditSuppress Include="<advisory URL>" />` (inside an `ItemGroup`).
+Both guards honour it, so it is the only suppression list. Record it in `docs/decisions.md` with an expiry date and the
+advisory link, and remove it when a fix ships. Never put NU1903 or NU1904 back into `WarningsNotAsErrors`.
+
 ## Troubleshooting
 - The Dokploy call fails with "could not resolve host ms-prod-1": MagicDNS was not active in the runner. Check the
   Tailscale action's DNS setting (no `--accept-dns=false` in `args`) and that MagicDNS is on for the tailnet.

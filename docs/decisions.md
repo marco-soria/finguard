@@ -3,6 +3,26 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-09 (session 57: security fix GHSA-jhxf-6qff-p2jg / CVE-2026-128145)
+
+Branch `fix/cve-2026-128145`. High, unauthenticated DoS via crafted JSON/CBOR; affected .NET runtime, System.Text.Json,
+System.Formats.Cbor and Microsoft.Bcl.Cryptography 10.0.0–10.0.15; fixed in 10.0.16. Reported by VestAlign's CI.
+
+### Decisions (session 57)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-514 | Security fix: transitive pin `Microsoft.Bcl.Cryptography` 10.0.16 (the only package NuGet reported; was 10.0.2 in Api, Api.IntegrationTests, ArchitectureTests); api base image `aspnet:10.0-noble-chiseled-extra` moved from `sha256:34effe1d…` (runtime 10.0.15) to `sha256:ec3eec86…` (`DOTNET_VERSION`/`ASPNET_VERSION` 10.0.16 per `docker image inspect`, also in the built `finguard-api:smoke`) | https://github.com/advisories/GHSA-jhxf-6qff-p2jg |
+| D-515 | Two vulnerability guards. NU1903/NU1904 removed from `WarningsNotAsErrors` (NuGetAudit errors on High/Critical). Plus `scripts/check-vulnerable-packages.ps1` in CI's `backend` job: parses `dotnet list package --vulnerable --include-transitive --format json`, fails on High/Critical, warns on Low/Moderate in the job summary, honours `NuGetAuditSuppress`, fails closed when the source cannot be reached; tested by `check-vulnerable-packages.test.ps1` in the `infra` job. Reason: NuGetAudit's database lagged the package metadata; on 2026-12-09, with the pin removed, restore passed while `dotnet list` reported the advisory | Owner, this session |
+| D-516 | Emergency escape hatch: suppress only the blocking advisory with `<NuGetAuditSuppress Include="<advisory URL>" />` in `Directory.Build.props`, record it here with an expiry date and the link, remove it when a fix ships; never put NU1903/NU1904 back into `WarningsNotAsErrors` | Runbook `vps-deploy.md`, "Base image digest and vulnerable packages" |
+
+### Results
+- `dotnet list FinGuard.slnx package --vulnerable --include-transitive`: before, `Microsoft.Bcl.Cryptography` 10.0.2
+  High in 3 projects; after, no vulnerable packages in any project.
+- build (0 warnings), 865 tests passed, `dotnet format --verify-no-changes`, compose smoke on the new base (12 PASS),
+  actionlint (pinned image) clean, `check-vulnerable-packages.test.ps1` 8/8.
+- Preflight: `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` newest 17.x is 17.0.1 (pinned, no change);
+  `CommunityToolkit.Aspire.OllamaSharp` newest is 17.0.0, so it stays on 13.6.1.
+
 ## Delta 2026-12-09 (session 56: Phase 6 close-out, Brief #32 Part A)
 
 Branch `docs/phase-6-close-out`. Brief `docs/briefs/brief-32-phase-6-close-out.md`, Part A. Docs only.
