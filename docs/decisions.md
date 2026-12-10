@@ -3,6 +3,30 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-09 (session 56: Phase 6 close-out, Brief #32 Part A)
+
+Branch `docs/phase-6-close-out`. Brief `docs/briefs/brief-32-phase-6-close-out.md`, Part A. Docs only.
+
+### Decisions (session 56)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-510 | V3 closed: CI deploys through Tailscale and Dokploy verified for both apps; rollback by full SHA proven | Owner report 2026-12-09 |
+| D-511 | Backups running (daily per database + Dokploy Web Server with encryption key to R2, 7-day lock); freshness 3/3; VestAlign restore proven | |
+| D-512 | UptimeRobot monitors on `/health` for both apps | |
+| D-513 | Phase 6 closed; release `v2.0.0-vps` marks the VPS version; FinGuard enters maintenance mode (monthly checklist in `marcosoria-infra`) | This brief |
+| R-74 | Closed: 9.0 MB upload through Traefik in 1.96 s | |
+| Open | Count-comparison restore drill for VestAlign and one for FinGuard; UptimeRobot DOWN/UP test alerts; calendar reminders for the Dokploy API keys (1 year) and R2 tokens; JSON console logs in Production (VestAlign already has them) and a telemetry backend, if needed | First monthly maintenance |
+
+### Results
+- Joint contract v5 marked final for Phase 6. FinGuard rows 7 and 12 are Met; row 8 stays Partly (plain-text console
+  logs, no telemetry backend) and does not block Phase 6 (owner decision); its remainder is in the Open row.
+- README "Azure" section renamed "Deployment" (VPS current, Azure archived); deployment view added to
+  `docs/architecture/overview.md`; `docs/phase-6-handover.md` marked closed; release notes
+  `.github/release-notes/v2.0.0-vps.md`.
+- Mermaid diagram checked by hand against GitHub's syntax; the owner confirms it renders in the PR preview.
+- Preflight: `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` newest 17.x is 17.0.1 (pinned, no change);
+  `CommunityToolkit.Aspire.OllamaSharp` newest is 17.0.0, so it stays on 13.6.1.
+
 ## Delta 2026-12-09 (session 55: V2 closed, V3 planning; Part A2 VPS deploy)
 
 Branch `feat/vps-deploy`. Brief `docs/briefs/brief-v3-ci-deploy-backups-monitoring.md`, Part A2 (Part A1 merged in
