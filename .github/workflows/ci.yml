@@ -60,6 +60,10 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet restore
+      # Second vulnerability guard beside NuGetAudit: the audit database can lag the package metadata (D-515).
+      - name: Fail on High or Critical vulnerable packages
+        shell: pwsh
+        run: ./scripts/check-vulnerable-packages.ps1
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release
@@ -123,6 +127,9 @@ jobs:
         run: bash scripts/check-deploy-enabled.test.sh
       - name: Test the images exists check
         run: bash scripts/ghcr-tag-state.test.sh
+      - name: Test the vulnerable packages check
+        shell: pwsh
+        run: ./scripts/check-vulnerable-packages.test.ps1
 
   ci-gate:
     if: always()
