@@ -181,3 +181,41 @@ sequenceDiagram
   U->>API: GET evaluation and advisory
   API-->>U: status, alerts, proposal, narrative, its source
 ```
+
+## 5. Deployment view (VPS)
+
+FinGuard runs on one VPS next to VestAlign, managed with Dokploy ([ADR-0021](../adr/0021-phase-6-joint-vps-deployment.md),
+[ADR-0022](../adr/0022-compose-deployment-shape.md)). Only `finguard-web` is reachable from the proxy; `finguard-api`
+and PostgreSQL sit on private networks. Dashed arrows are off the request path. Operations:
+[VPS deploy runbook](../runbooks/vps-deploy.md) and the `marcosoria-infra` runbooks.
+
+```mermaid
+flowchart LR
+  user(["Internet"])
+
+  subgraph vps["VPS (Dokploy)"]
+    traefik["Traefik<br/>(Dokploy, TLS)"]
+    web["finguard-web<br/>(nginx: SPA, /api/ proxy)"]
+    api["finguard-api<br/>(FinGuard.Api)"]
+    pg[("pg<br/>(shared PostgreSQL 18,<br/>own database and role)")]
+    dokploy["Dokploy API"]
+  end
+
+  gha["GitHub Actions"]
+  ghcr["GHCR<br/>(images)"]
+  tailscale["Tailscale<br/>(tag:ci)"]
+  r2[("Cloudflare R2<br/>(backups)")]
+  uptime["UptimeRobot"]
+
+  user -->|HTTPS| traefik
+  traefik --> web
+  web -->|/api/, /health, /alive| api
+  api --> pg
+
+  gha -.->|push images| ghcr
+  gha -.->|deploy| tailscale
+  tailscale -.-> dokploy
+  dokploy -.->|pull images| ghcr
+  dokploy -.->|daily backups| r2
+  uptime -.->|GET /health| traefik
+```

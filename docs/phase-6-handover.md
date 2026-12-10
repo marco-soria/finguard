@@ -1,5 +1,13 @@
 # Phase 6 handover
 
+> **Closed (2026-12-09, Brief #32).** Phase 6 shipped: FinGuard runs on the VPS `ms-prod-1` next to VestAlign, behind
+> Dokploy's Traefik, with its own database on a shared PostgreSQL 18, deployed from `main` by CI through Tailscale and
+> Dokploy and verified by commit SHA, with daily backups to R2 and UptimeRobot on `/health` (D-502 to D-513). It is
+> released as `v2.0.0-vps`. The current documentation is the README "Deployment" section,
+> [runbooks/vps-deploy.md](runbooks/vps-deploy.md), [architecture/overview.md](architecture/overview.md) (deployment
+> view), [vps-joint-deploy-contract.md](vps-joint-deploy-contract.md) (v5, final) and the `marcosoria-infra` runbooks.
+> The text below is kept as history.
+
 State of FinGuard at the end of Phase 5 (December 2026), for the Phase 6 brief: FinGuard and VestAlign deployed
 together on one VPS ([ADR-0021](adr/0021-phase-6-joint-vps-deployment.md)). Brief #29 (December 2026) prepared the
 FinGuard side: see "Ready for the VPS (Brief #29)" below.
