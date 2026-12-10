@@ -107,4 +107,9 @@
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
   </ItemGroup>
+  <ItemGroup Label="Security pins">
+    <!-- Transitive pin: GHSA-jhxf-6qff-p2jg / CVE-2026-128145 (High), fixed in 10.0.16 (D-514). Drop it once
+         MicrosoftNet10Version reaches 10.0.16 or later. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
 </Project>

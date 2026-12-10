@@ -3,9 +3,10 @@
   <!-- SDK container (ADR-0022): `dotnet publish -t:PublishContainer`, no Dockerfile. Chiseled Ubuntu with ICU and tzdata
        ("extra", so culture and time-zone behaviour match the default image); non-root `app` user, port 8080.
        Base pinned by the multi-arch manifest digest of mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
-       (resolved 2026-12-05). Dependabot does not update this property: refresh the digest in each majors review. -->
+       (resolved 2026-12-09, runtime 10.0.16, D-514). Dependabot does not update this property: refresh the digest in
+       each majors review and on every .NET runtime security fix (docs/runbooks/vps-deploy.md, Base image digest). -->
   <PropertyGroup>
-    <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:34effe1dcde0312696c4d45bcb8782f8b3f8dbc7b05510e4c80b3d7ba23252b6</ContainerBaseImage>
+    <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e</ContainerBaseImage>
     <ContainerRepository>finguard-api</ContainerRepository>
     <!-- Release verification (D-481): the full commit SHA, passed by CI as -p:FinGuardSha=<40 hex>; "dev" locally.
          Served by /api/v1/version and set as the revision label (the SDK's own label would take SourceLink's git SHA). -->
