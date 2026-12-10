@@ -1,5 +1,8 @@
 # Joint VPS deployment contract — FinGuard + VestAlign (v5)
 
+**v5, final for Phase 6** (2026-12-09, FinGuard Brief #32): both apps are live on the VPS and deployed by CI (D-510,
+D-513). FinGuard's status table below is final; later changes belong to each app's own records.
+
 v5 (2026-12-07, FinGuard Brief #31): rows 15 (version endpoint) and 16 (build once, smoke, publish) are added so a
 deploy can prove which commit is live and the published images are exactly the smoke-tested ones (D-481, D-482); a
 memory note on Dokploy's control plane is added under "Shape of the deployment" (R-72).
@@ -74,14 +77,14 @@ size, Dokploy or plain Compose, reverse proxy, AI provider) are decided in the j
 | 4   | Met | `/health` checks the database (Npgsql data source); `/alive` is the self check; no model call; anonymous |
 | 5   | Met | `pg_advisory_lock` around every module's migrations at startup (`ModuleMigrations`, D-352) |
 | 6   | Met | `FINGUARD_DB_CONNECTION_STRING`; module schemas inside FinGuard's own database. Database and role created in V2 |
-| 7   | Met by configuration | `TRUSTED_PROXY_CIDR` on `web`, `ForwardedHeaders__KnownNetworks=10.89.0.0/24` on the api. Verify with two real clients in V2 (R-69) |
-| 8   | Partly | Logs go to stdout as plain console text (message templates, not JSON); OTLP from `OTEL_EXPORTER_OTLP_ENDPOINT`. JSON console and the telemetry backend: V3 |
+| 7   | Met | `TRUSTED_PROXY_CIDR` on `web`, `ForwardedHeaders__KnownNetworks=10.89.0.0/24` on the api. Proven in V2 with two real clients: the 21st anonymous request from one IP answered 429, another IP answered 200 (R-69 closed, D-502) |
+| 8   | Partly | Logs go to stdout as plain console text (message templates, not JSON); OTLP from `OTEL_EXPORTER_OTLP_ENDPOINT`, with no telemetry backend on the VPS. Does not block Phase 6: JSON console logs in Production and a telemetry backend, if needed, are open items (D-513) |
 | 9   | Met | Authority and audience from env; the `access_as_user` scope is fixed in code (D-370) and the SPA's scope comes from env; `/dev/token` exists only in Development |
 | 10  | Met | `runtime-config.json` written at container start; `apiBaseUrl` empty = same origin (`/api/v1`) |
 | 11  | Met | Non-root (web uid 101, api uid 1654), multi-stage pnpm build, every base image pinned by digest (the api's `ContainerBaseImage` keeps the tag beside the digest); sizes web 61 MB, api 239 MB |
-| 12  | Measured, no threshold | No in-process model and no model container; the AI context comes from the precomputed catalog, which is data only (ADR-0023). `compose-smoke.ps1` prints `docker stats` for the api: about 84 MiB after startup, migrations and the smoke requests (three runs, 2026-12-05). Real load and `mem_limit`: V1 |
+| 12  | Met | No in-process model and no model container; the AI context comes from the precomputed catalog, which is data only (ADR-0023). `compose-smoke.ps1` prints `docker stats` for the api: about 84 MiB after startup, migrations and the smoke requests (three runs, 2026-12-05). On the VPS the api uses about 330 MiB at rest; `mem_limit` 768m (D-508) |
 | 13  | Met | Rate limits on by default (120 reads, 20 anonymous, 10 uploads per minute), upload 5 MB (nginx 6 MB envelope) |
-| 14  | Met | `images.yml` runs on `workflow_run` of CI, only when CI succeeded for a push to `main` in this repository, and builds the commit CI tested (full-SHA and `main` tags, linux/amd64); also `workflow_dispatch`. Deployment step: the `deploy` job runs after the push (gate `DEPLOY_ENABLED` and head of `main`), reaches Dokploy through Tailscale (`tag:ci`) and verifies the live SHA with `verify-release.ps1 -WaitSeconds 300` (`docs/runbooks/vps-deploy.md`) |
+| 14  | Met | `images.yml` runs on `workflow_run` of CI, only when CI succeeded for a push to `main` in this repository, and builds the commit CI tested (full-SHA and `main` tags, linux/amd64); also `workflow_dispatch`. Deployment step: the `deploy` job runs after the push (gate `DEPLOY_ENABLED` and head of `main`), reaches Dokploy through Tailscale (`tag:ci`) and verifies the live SHA with `verify-release.ps1 -WaitSeconds 300` (`docs/runbooks/vps-deploy.md`). Verified 8/8 in V3; rollback by full SHA proven (D-510) |
 | 15  | Met | Both images take the full SHA at build time (api `-p:FinGuardSha`, web `--build-arg FINGUARD_SHA`; `dev` locally) and carry it as the `org.opencontainers.image.revision` label. `web` serves `/version.json`, the api `GET /api/v1/version` (anonymous, rate-limited like other anonymous requests, `Cache-Control: no-store`). Every CI deploy verifies both against the expected SHA (`verify-release.ps1`) |
 | 16  | Met | `images.yml` builds both images once into the runner's engine, runs `scripts/compose-smoke.ps1` against those images (health, entry, both version endpoints and labels equal the SHA), then pushes the full-SHA tag and `main` from that same image, checked to share one digest; digests in the job summary. An existing full-SHA tag is reused, never overwritten; a registry error fails the job (`scripts/ghcr-tag-state.sh`) |
 

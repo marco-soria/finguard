@@ -6,7 +6,8 @@ global maximum-allocation limits per asset class (`cash`, `fixed_income`, `share
 `breached`, raises alerts near the limits and produces a rebalancing advisory: a deterministic proposal explained by
 an AI narrative. It is a portfolio project built local-first, at near-zero cost until the Azure phase.
 
-Live demo: [finguard.marcosoria.dev](https://finguard.marcosoria.dev) (VPS, deployed from `main` by CI).
+Live demo: [finguard.marcosoria.dev](https://finguard.marcosoria.dev) (VPS, deployed from `main` by CI). Azure version:
+release `v1.0.0-azure` and the videos.
 
 **Videos:** [Product demo](https://youtu.be/Cl98ECnwa0U) · [Technical deep dive](https://youtu.be/IaAAjGTLA6k)
 
@@ -21,7 +22,7 @@ Live demo: [finguard.marcosoria.dev](https://finguard.marcosoria.dev) (VPS, depl
 | 4 Advisory | ✓ Done | Deterministic rebalance proposal ([ADR-0013](docs/adr/0013-rebalance-engine.md)) stored with every evaluation, in `EvaluationCompleted`, the API and the detail page. Template narrative for every evaluation, validated against its facts ([ADR-0014](docs/adr/0014-advisory-narrative.md)). Optional AI context paragraph from a local model, with no figures or statuses, shown only when it passes validation ([ADR-0015](docs/adr/0015-model-narrator.md)) |
 | Pre-cloud hardening | ✓ Done | API under `/api/v1` with an OpenAPI document rendered by Scalar, paged and filtered submission history (Brief #20); rate limiting per tenant and per IP, forwarded headers behind the platform proxy, `xmin` row versioning on advisories ([ADR-0016](docs/adr/0016-request-protection.md), Brief #21); FG brand mark and favicon set (Brief #22) |
 | 5 Azure | ✓ Done (archived) | Api on Container Apps with passwordless PostgreSQL, Application Insights and Key Vault, deployed from a manual OIDC workflow ([ADR-0017](docs/adr/0017-azure-deployment.md), Brief #23); sign-in with Microsoft Entra External ID (email one-time code) and self-service onboarding of a new organization ([ADR-0018](docs/adr/0018-identity-entra-external-id.md), Brief #24); the web app on Azure Static Web Apps at `finguard.marcosoria.dev` with CORS and security headers ([ADR-0019](docs/adr/0019-web-app-hosting.md), Brief #25); the AI context written by `gpt-5-mini` in Azure AI Foundry through the Api's managed identity, a `finguard-demo` Application Insights workbook and screenshots from Azure ([ADR-0020](docs/adr/0020-ai-context-in-azure-foundry.md), Brief #26). Released as `v1.0.0-azure` and torn down in December 2026 ([teardown runbook](docs/runbooks/azure-teardown.md)) |
-| 6 VPS | Planned | FinGuard and VestAlign deployed together on one VPS ([ADR-0021](docs/adr/0021-phase-6-joint-vps-deployment.md), [handover](docs/phase-6-handover.md)); outside Azure the AI context comes from a precomputed, reviewed catalog, with no model on the server ([ADR-0023](docs/adr/0023-precomputed-ai-context.md), Brief #30) |
+| 6 VPS | ✓ Done (VPS, December 2026) | FinGuard and VestAlign deployed together on one VPS behind Dokploy's Traefik, each with its own database on a shared PostgreSQL ([ADR-0021](docs/adr/0021-phase-6-joint-vps-deployment.md), [ADR-0022](docs/adr/0022-compose-deployment-shape.md)); outside Azure the AI context comes from a precomputed, reviewed catalog, with no model on the server ([ADR-0023](docs/adr/0023-precomputed-ai-context.md), Brief #30); version endpoints and build-once images (Brief #31); CI deploys through Tailscale and Dokploy and verifies the live commit; daily backups and uptime monitoring. Released as `v2.0.0-vps` ([VPS deploy runbook](docs/runbooks/vps-deploy.md)) |
 
 Event flow today: an accepted upload publishes `SubmissionAccepted` (class totals) through the outbox in the same
 transaction, and Compliance stores its own portfolio snapshot from it ([ADR-0011](docs/adr/0011-portfolio-compliance-integration-contract.md)).
@@ -183,12 +184,31 @@ automatically. `/health` and `/alive` are never limited.
 The rate values live in the `RateLimiting` configuration section; the organization cap lives in `Tenancy`. Counters are kept in memory per replica, so with N
 replicas the effective limit is N times the configured one.
 
-## Azure
+## Deployment
 
-Live demo: [finguard.marcosoria.dev](https://finguard.marcosoria.dev) runs on a VPS ([VPS deploy runbook](docs/runbooks/vps-deploy.md)).
-The Azure deployment below is archived (Phase 5).
-The Azure version is the release `v1.0.0-azure`; the deploy below stays reproducible with the
-[setup runbook](docs/runbooks/azure-setup.md) and is guarded by the repository variable `AZURE_DEPLOY_ENABLED`.
+### VPS (current)
+
+FinGuard runs on one VPS next to VestAlign, managed with Dokploy
+([ADR-0021](docs/adr/0021-phase-6-joint-vps-deployment.md), [ADR-0022](docs/adr/0022-compose-deployment-shape.md),
+[architecture](docs/architecture/overview.md#5-deployment-view-vps)):
+- **Shape:** Dokploy's Traefik terminates TLS (Let's Encrypt) for `finguard.marcosoria.dev` → `web` (nginx serves the
+  SPA and forwards `/api/`, `/health`, `/alive`) → `api` → FinGuard's own database and role on a PostgreSQL 18 server
+  shared with VestAlign. Only `web` is reachable from the proxy; the api trusts forwarded headers only from its app network.
+- **CI deploy:** after CI passes on `main`, `images.yml` builds both images once, smoke-tests them, pushes them to GHCR,
+  then reaches Dokploy's API through Tailscale and verifies that the live `web` and `api` report the expected commit.
+  Rollback is a redeploy of a full commit SHA ([VPS deploy runbook](docs/runbooks/vps-deploy.md)).
+- **Backups:** a daily dump of each database and of the Dokploy server (with its encryption key) to Cloudflare R2 with
+  a 7-day lock, a freshness check, and restore drills.
+- **Monitoring:** UptimeRobot checks `/health` every 5 minutes and alerts by email.
+
+Server setup, the shared PostgreSQL, backups, monitoring and the monthly maintenance checklist live in
+[`marcosoria-infra`](https://github.com/marco-soria/marcosoria-infra) (`docs/runbooks/`).
+
+### Azure (archived)
+
+Phase 5 ran on Azure and is archived as the release `v1.0.0-azure` (see the videos above). The Azure environment was
+torn down; the deploy below stays reproducible with the [setup runbook](docs/runbooks/azure-setup.md) and is guarded by
+the repository variable `AZURE_DEPLOY_ENABLED`.
 
 `aspire deploy`, run by the manual CD workflow, deploys the Api from the AppHost
 ([ADR-0017](docs/adr/0017-azure-deployment.md)). It creates these resources in `rg-finguard-prod-cus` (Central US):
@@ -278,7 +298,9 @@ scripts/              dev-session.ps1 (session snapshot, Aspire start and stop),
 - [CI/CD](docs/ci-cd.md)
 - [Azure setup runbook](docs/runbooks/azure-setup.md): owner steps before the first deploy
 - [Azure teardown runbook](docs/runbooks/azure-teardown.md): owner steps to remove the Phase 5 environment
-- [Phase 6 handover](docs/phase-6-handover.md): what is ready and what is open for the VPS deployment
+- Operations (VPS): [VPS deploy runbook](docs/runbooks/vps-deploy.md) (deploy, rollback, troubleshooting) and the
+  [`marcosoria-infra` runbooks](https://github.com/marco-soria/marcosoria-infra/tree/main/docs/runbooks) (server,
+  backups, monitoring, monthly maintenance)
 - [Git workflow](docs/git-workflow.md)
 - [Development environment](docs/dev-environment.md): prerequisites, shells, the local model, pinned packages,
   closing a session, resetting the dev database
