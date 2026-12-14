@@ -44,15 +44,16 @@ Rollback is by full SHA in Dokploy, never by editing the workflow:
 
 ## Base image digest and vulnerable packages
 The api image's base is pinned by digest in `ContainerBaseImage` (`src/backend/FinGuard.Api/FinGuard.Api.csproj`).
-Dependabot does not update it. Bump it on every .NET runtime security fix and in each majors review:
-1. Resolve the current multi-arch manifest digest of the tag:
-   `docker buildx imagetools inspect mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra` (the top `Digest:`).
+Dependabot does not update it. Bump it on every .NET runtime security fix and in each majors review (monthly routine:
+[security updates](security-updates.md)):
+1. Resolve the current multi-arch manifest digest of the patch tag, for example
+   `docker buildx imagetools inspect mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra` (the top `Digest:`).
 2. Prove the runtime version behind it:
-   `docker pull mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@<digest>`, then
+   `docker pull mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@<digest>`, then
    `docker image inspect mcr.microsoft.com/dotnet/aspnet@<digest> --format '{{range .Config.Env}}{{println .}}{{end}}'`
    and check `DOTNET_VERSION` and `ASPNET_VERSION`.
-3. Replace only the `@sha256:…` part in `ContainerBaseImage`; keep the tag before it and update the "resolved" date and
-   runtime version in the comment beside it.
+3. Replace the tag and the `@sha256:…` part in `ContainerBaseImage` (the tag names the runtime patch version, D-517)
+   and update the "resolved" date and runtime version in the comment beside it.
 4. Run `pwsh scripts/compose-smoke.ps1` (it builds the api image on the new base and checks it starts), then open a PR.
    The merge publishes and deploys as in "How a deploy runs".
 
