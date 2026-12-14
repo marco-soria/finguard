@@ -298,6 +298,8 @@ scripts/              dev-session.ps1 (session snapshot, Aspire start and stop),
 - [CI/CD](docs/ci-cd.md)
 - [Azure setup runbook](docs/runbooks/azure-setup.md): owner steps before the first deploy
 - [Azure teardown runbook](docs/runbooks/azure-teardown.md): owner steps to remove the Phase 5 environment
+- Security updates: [monthly .NET servicing routine](docs/runbooks/security-updates.md) (SDK, runtime packages, pins,
+  base image digest, vulnerable-package guard)
 - Operations (VPS): [VPS deploy runbook](docs/runbooks/vps-deploy.md) (deploy, rollback, troubleshooting) and the
   [`marcosoria-infra` runbooks](https://github.com/marco-soria/marcosoria-infra/tree/main/docs/runbooks) (server,
   backups, monitoring, monthly maintenance)

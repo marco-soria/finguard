@@ -3,6 +3,36 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-13 (session 58: December 2026 .NET security update, Brief #33)
+
+Branch `fix/december-2026-security-update`. Brief `docs/briefs/brief-33-december-security-update.md`. The December 8,
+2026 servicing release (runtime 10.0.16, SDK 10.0.405 / 10.0.116) fixes 23 CVEs per the official 10.0
+`releases.json`, among them CVE-2026-128145 (GHSA-jhxf-6qff-p2jg, .NET DoS) and CVE-2026-136567 (NuGet client RCE, SDK
+only). Most of the brief had already shipped in session 57 (D-514 pin and base image, D-515 guards, D-516 escape
+hatch); this session closes the gaps. The brief's Appendix A IDs (D-522–D-525) are not used: the next free ID was D-517.
+
+### Decisions (session 58)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-517 | SDK to the December 2026 SDK in the same feature band: `global.json` 10.0.403 → 10.0.405 (source: official 10.0 `releases.json`, release 2026-12-08); CI reads it only through `global-json-file`. `ContainerBaseImage` keeps the verified index digest `sha256:ec3eec86…` (equal for `10.0.16-noble-chiseled-extra` and `10.0-noble-chiseled-extra`), and its tag text now names the patch version (`10.0.16-noble-chiseled-extra`) | Rejected: jumping feature band; leaving the SDK on 10.0.403 (exposed to CVE-2026-136567) |
+| D-518 | `MicrosoftNet10Version` 10.0.15 → 10.0.16. The `Microsoft.Bcl.Cryptography` 10.0.16 pin stays: it arrives through `Microsoft.IdentityModel.Tokens` 8.19.2 (via JwtBearer), and without the pin it still resolves 10.0.2 (restore fails with NU1903). The guard script prints `RESULT: PASS\|FAIL (<n> blocking, <n> warnings, <n> suppressed)`, fails closed on empty output too, and is tested by Pester 5 (`check-vulnerable-packages.Tests.ps1`, 10 cases, no network) in CI's `infra` job | Rejected: dropping the pin with the bump (the parent package does not bring 10.0.16) |
+| D-519 | Monthly security-update routine for maintenance mode: `docs/runbooks/security-updates.md` (release metadata, SDK in band, runtime packages, try every pin, base image digest, guards, deploy, verify), linked from the README | Rejected: tribal knowledge |
+| Open | `pnpm audit --audit-level high` for the frontend in CI (follow-up; may fail on existing advisories) | |
+
+### Results
+- `dotnet list FinGuard.slnx package --vulnerable --include-transitive`: before and after, no vulnerable packages (the
+  session 57 pin was already on `main`); without the pin, `Microsoft.Bcl.Cryptography` 10.0.2 High in Api,
+  Api.IntegrationTests and ArchitectureTests.
+- `Microsoft.AspNetCore.Grpc.JsonTranscoding`, `System.Security.Cryptography.Cose`, `System.Net.Http.WinHttpHandler`:
+  not referenced by any project.
+- `dotnet format --verify-no-changes` clean; Release build 0 warnings; 865 tests passed (0 failed, 0 skipped).
+- Guard on the solution: `RESULT: PASS (0 blocking, 0 warnings, 0 suppressed)`; against a nonexistent solution:
+  `RESULT: FAIL`, exit 1 (not committed). Pester 10/10 on Pester 5.9.2 and 6.3.0. actionlint (pinned image) clean.
+- NU1903 demo: with the pin removed, restore failed with `error NU1903` for GHSA-jhxf-6qff-p2jg in the three projects.
+- Api image built as in `images.yml` (`-t:PublishContainer`, linux-x64) on `10.0.16-noble-chiseled-extra@sha256:ec3eec86…`;
+  `docker run --rm --entrypoint /usr/share/dotnet/dotnet <image> --list-runtimes` lists Microsoft.NETCore.App and
+  Microsoft.AspNetCore.App 10.0.16.
+
 ## Delta 2026-12-09 (session 57: security fix GHSA-jhxf-6qff-p2jg / CVE-2026-128145)
 
 Branch `fix/cve-2026-128145`. High, unauthenticated DoS via crafted JSON/CBOR; affected .NET runtime, System.Text.Json,

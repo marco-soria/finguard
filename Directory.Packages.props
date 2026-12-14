@@ -12,7 +12,7 @@
     <OllamaClientVersion>13.6.1</OllamaClientVersion>
     <WolverineVersion>6.65.1</WolverineVersion>
     <!-- Latest stable 10.x; the 11.x line targets .NET 11 and is out of scope for net10.0. -->
-    <MicrosoftNet10Version>10.0.15</MicrosoftNet10Version>
+    <MicrosoftNet10Version>10.0.16</MicrosoftNet10Version>
   </PropertyGroup>
   <ItemGroup Label="Aspire">
     <!-- The AppHost uses Microsoft.NET.Sdk with explicit Aspire.Hosting.AppHost and Aspire.Hosting.Dotnet (D-222). -->
@@ -93,7 +93,7 @@
     <PackageVersion Include="OpenAI" Version="2.14.0" />
   </ItemGroup>
   <ItemGroup Label="Analyzers">
-    <!-- Stable 5.x requires Roslyn 5.6+; SDK 10.0.403 ships Roslyn 5.9. -->
+    <!-- Stable 5.x requires Roslyn 5.6+; SDK 10.0.405 ships Roslyn 5.9. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
   </ItemGroup>
   <ItemGroup Label="Tests">
@@ -108,8 +108,9 @@
     <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
   </ItemGroup>
   <ItemGroup Label="Security pins">
-    <!-- Transitive pin: GHSA-jhxf-6qff-p2jg / CVE-2026-128145 (High), fixed in 10.0.16 (D-514). Drop it once
-         MicrosoftNet10Version reaches 10.0.16 or later. -->
+    <!-- Transitive pin: GHSA-jhxf-6qff-p2jg / CVE-2026-128145 (High), fixed in 10.0.16 (D-514). It comes from
+         Microsoft.IdentityModel.Tokens 8.19.2 (via JwtBearer), not from MicrosoftNet10Version: with 10.0.16 and no pin
+         it still resolves 10.0.2 (D-518). Drop it once `dotnet nuget why` shows >= 10.0.16 without it. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 </Project>

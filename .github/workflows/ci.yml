@@ -127,9 +127,10 @@ jobs:
         run: bash scripts/check-deploy-enabled.test.sh
       - name: Test the images exists check
         run: bash scripts/ghcr-tag-state.test.sh
+      # Pester 5 ships with the ubuntu runner image; -CI exits non-zero on a failed test (D-518).
       - name: Test the vulnerable packages check
         shell: pwsh
-        run: ./scripts/check-vulnerable-packages.test.ps1
+        run: Invoke-Pester -Path scripts/check-vulnerable-packages.Tests.ps1 -CI
 
   ci-gate:
     if: always()
