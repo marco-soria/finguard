@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  ASPIRE_CLI_VERSION: 17.0.0
+  ASPIRE_CLI_VERSION: 17.0.1
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   # CAF name, suffix in step with AzureNames.Region in the AppHost (D-391).
   SWA_NAME: swa-finguard-prod-cus

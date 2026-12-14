@@ -3,10 +3,10 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- Resolved on 2026-11-24 on NuGet. Stable versions only. -->
-    <AspireVersion>17.0.0</AspireVersion>
-    <!-- The only stable 17.x is 17.0.1 (17.0.0 was preview only); its net10.0 dependencies stay on 10.0.x and it has
-         no Aspire.Hosting dependency, so it works beside AspireVersion 17.0.0 (R-45, R-68). -->
-    <AspireNpgsqlEfVersion>17.0.1</AspireNpgsqlEfVersion>
+    <AspireVersion>17.0.1</AspireVersion>
+    <!-- No stable 17.0.1 exists for CommunityToolkit.Aspire.Hosting.Ollama (17.0.0 newest on 2026-12-13); move it back
+         to AspireVersion when the toolkit ships a matching patch (D-520). -->
+    <AspireOllamaHostingVersion>17.0.0</AspireOllamaHostingVersion>
     <!-- 17.0.0 needs Microsoft.Extensions.AI >= 11.0.0, which pulls .NET 11 abstractions into net10.0; 13.6.1 needs
          >= 10.6.0 and has no Aspire dependencies. Move to AspireVersion with the move to .NET 11 (R-51, D-290). -->
     <OllamaClientVersion>13.6.1</OllamaClientVersion>
@@ -32,9 +32,9 @@
     <PackageVersion Include="Aspire.Hosting.Azure.KeyVault" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.Azure.PostgreSQL" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Azure.Npgsql" Version="$(AspireVersion)" />
-    <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="$(AspireNpgsqlEfVersion)" />
+    <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="$(AspireVersion)" />
     <!-- Local model narrator (ADR-0015): hosting in the AppHost, client in Advisory's Infrastructure. -->
-    <PackageVersion Include="CommunityToolkit.Aspire.Hosting.Ollama" Version="$(AspireVersion)" />
+    <PackageVersion Include="CommunityToolkit.Aspire.Hosting.Ollama" Version="$(AspireOllamaHostingVersion)" />
     <PackageVersion Include="CommunityToolkit.Aspire.OllamaSharp" Version="$(OllamaClientVersion)" />
   </ItemGroup>
   <ItemGroup Label="Messaging">

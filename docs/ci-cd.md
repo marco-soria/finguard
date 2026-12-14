@@ -38,7 +38,7 @@ A manual deploy of the Api to Azure Container Apps (ADR-0017). One-time setup: `
 | Step | What it does |
 | --- | --- |
 | Checkout, .NET SDK | SDK from `global.json` |
-| Aspire CLI | `dotnet tool install --global Aspire.Cli --version 17.0.0` (pinned in `ASPIRE_CLI_VERSION`) |
+| Aspire CLI | `dotnet tool install --global Aspire.Cli --version 17.0.1` (pinned in `ASPIRE_CLI_VERSION`) |
 | Azure sign-in | `azure/login@v3` with `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (workload identity federation) |
 | Entra variables | Fails before deploying when `ENTRA_TENANT_ID`, `ENTRA_TENANT_SUBDOMAIN` or `ENTRA_API_CLIENT_ID` is not set (names only, never values) |
 | Deploy | `aspire deploy --apphost src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj --environment production --non-interactive` |
