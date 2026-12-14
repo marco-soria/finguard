@@ -7,10 +7,10 @@
 - pnpm through Corepack (`corepack enable`); the version comes from `packageManager` in
   `src/frontend/finguard-web/package.json`. Never npm, yarn or npx.
 - Aspire CLI as a .NET global tool, at the AppHost's Aspire version (`AspireVersion` in `Directory.Packages.props`,
-  17.0.0 today). It must be the only Aspire CLI on the machine. Do not use `aspire update --self`: it is for the
+  17.0.1 today). It must be the only Aspire CLI on the machine. Do not use `aspire update --self`: it is for the
   script and native installs, not for a .NET tool:
   ```powershell
-  dotnet tool install -g Aspire.Cli --version 17.0.0   # first install
+  dotnet tool install -g Aspire.Cli --version 17.0.1   # first install
   dotnet tool update  -g Aspire.Cli --version <new>    # when AspireVersion changes
   aspire --version
   aspire doctor                                        # environment check
@@ -28,7 +28,7 @@ src/backend/FinGuard.AppHost/FinGuard.AppHost.csproj`. Never print a value in a 
 - **Git Bash works**, with one difference: `Aspire.Cli` is a native tool (`Runner="executable"`), so the .NET SDK
   writes an `aspire.cmd` shim in `%USERPROFILE%\.dotnet\tools`, not an `aspire.exe`. Git Bash finds `.exe` files
   without the extension but not `.cmd`, so type `aspire.cmd`, or add `alias aspire=aspire.cmd` to `~/.bashrc`.
-  Re-checked with Aspire CLI 17.0.0: still true. `scripts/dev-session.ps1` runs with `pwsh` from either shell.
+  Re-checked with Aspire CLI 17.0.1: still true. `scripts/dev-session.ps1` runs with `pwsh` from either shell.
 
 ## Run
 ```powershell
@@ -96,7 +96,7 @@ move is met (`AGENTS.md`, Stack) and reports it; nobody upgrades them without ap
 
 | Package | Pinned | Reason | Move when |
 | --- | --- | --- | --- |
-| `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` | 17.0.1 | The only stable 17.x (17.0.0 was preview only); net10.0 dependencies stay on 10.0.x and it has no `Aspire.Hosting` dependency, so it runs beside `AspireVersion` 17.0.0 (R-68) | Moves to `AspireVersion` when the rest of Aspire moves to 17.0.1 or later |
+| `CommunityToolkit.Aspire.Hosting.Ollama` | 17.0.0 (`AspireOllamaHostingVersion`) | No stable 17.0.1 on NuGet when the rest of Aspire moved to 17.0.1 (D-520); 17.0.0 restores beside `AspireVersion` 17.0.1 | A stable version equal to `AspireVersion` exists |
 | `Azure.AI.OpenAI` | not used | Newest stable 2.1.0 pins `OpenAI` 2.1.0; `Microsoft.Extensions.AI.OpenAI` 10.11.0 needs `OpenAI` >= 2.14.0. The Foundry client uses `OpenAI` 2.14.0 on the v1 endpoint instead (R-65, ADR-0020) | A stable `Azure.AI.OpenAI` built on `OpenAI` >= 2.14.0 |
 | `Aspire.Hosting.Foundry`, `Aspire.Azure.AI.OpenAI` | not used | Preview only (17.0.0-preview.1). `Aspire.Hosting.Azure.CognitiveServices` 17.0.0 (stable) models the account instead (D-412) | Stable 17.x without 11.x abstractions |
 | `Microsoft.Extensions.AI.OpenAI` | 10.11.0 | Same line as `Microsoft.Extensions.AI`; 11.x pulls .NET 11 abstractions (R-51) | With the move to .NET 11 |

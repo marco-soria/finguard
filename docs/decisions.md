@@ -3,6 +3,29 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-13 (session 59: Aspire 17.0.1 patch)
+
+Branch `chore/aspire-17-0-1`. Maintenance, no brief file. Aspire 17.0.1 (patch, released 2026-12-04).
+
+### Decisions (session 59)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-520 | Aspire 17.0.0 → 17.0.1: `AspireVersion` 17.0.1 (all `Aspire.*` packages, including `Aspire.Hosting.Testing`); `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` back on `AspireVersion` (property `AspireNpgsqlEfVersion` removed, version unchanged); `CommunityToolkit.Aspire.Hosting.Ollama` on its own property `AspireOllamaHostingVersion` 17.0.0 (no stable 17.0.1 on NuGet). Aspire CLI pin 17.0.1 (`cd.yml`, `docs/ci-cd.md`, `docs/dev-environment.md`) | Owner-approved. Moves the Ollama hosting package back to `AspireVersion` when a matching stable patch exists |
+
+### Results
+- NuGet (2026-12-13): 17.0.1 stable for every `Aspire.*` package used and `Aspire.Cli`;
+  `CommunityToolkit.Aspire.Hosting.Ollama` newest 17.0.0. `CommunityToolkit.Aspire.OllamaSharp` stays 13.6.1 (R-51).
+- No AppHost-under-MTP workaround property existed in the repo; nothing to remove. `.github/dependabot.yml` has no
+  `Aspire.*` ignore rule (only the semver-major rules); no doc sentence needed a change.
+- `dotnet format --verify-no-changes` clean; Release build 0 warnings; 865 tests passed (0 failed, 0 skipped);
+  vulnerable-package guard `RESULT: PASS (0 blocking, 0 warnings, 0 suppressed)`.
+- AppHost started once (`-StartAspire -DevAuth`, SDK 17.0.1): `api`, `postgres`, `finguard`, `web` Running/Healthy,
+  `/health` 200.
+- `scripts/compose-publish.ps1` with Aspire CLI 17.0.1: `deploy/compose/docker-compose.yaml` identical to `main`
+  (no changes; the infra repo's `apps/finguard` compose and check-drift are unaffected).
+- `scripts/compose-smoke.ps1`: both images built, smoke passed.
+- Git Bash still needs `aspire.cmd` with CLI 17.0.1 (the shim is still a `.cmd`).
+
 ## Delta 2026-12-13 (session 58: December 2026 .NET security update, Brief #33)
 
 Branch `fix/december-2026-security-update`. Brief `docs/briefs/brief-33-december-security-update.md`. The December 8,
