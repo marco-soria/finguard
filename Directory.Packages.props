@@ -93,7 +93,7 @@
     <PackageVersion Include="OpenAI" Version="2.14.0" />
   </ItemGroup>
   <ItemGroup Label="Analyzers">
-    <!-- Stable 5.x requires Roslyn 5.6+; SDK 10.0.403 ships Roslyn 5.9. -->
+    <!-- Stable 5.x requires Roslyn 5.6+; SDK 10.0.405 ships Roslyn 5.9. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
   </ItemGroup>
   <ItemGroup Label="Tests">
