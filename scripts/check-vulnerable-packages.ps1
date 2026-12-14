@@ -10,24 +10,31 @@
     2026-12-09 GHSA-jhxf-6qff-p2jg was in the metadata and not in the database, so restore passed.
     - High or Critical: listed, exit 1. Low or Moderate: listed as warnings, exit 0.
     - Advisories in <NuGetAuditSuppress Include="<advisory URL>" /> in Directory.Build.props are skipped (one list).
-    - Fails closed: if `dotnet list` fails (for example the source cannot be reached) or its output is not the
-      expected JSON, exit 1.
+    - Fails closed: if `dotnet list` exits non-zero (for example the source cannot be reached), prints nothing, prints
+      something that is not the expected JSON, or reports problems, exit 1.
+    One line per finding, then `RESULT: PASS|FAIL (<n> blocking, <n> warnings, <n> suppressed)` (D-518).
     Writes the result to $GITHUB_STEP_SUMMARY when it is set.
-    Tests: pwsh scripts/check-vulnerable-packages.test.ps1 (they pass -JsonPath and -BuildProps).
+    Tests (Pester 5): Invoke-Pester scripts/check-vulnerable-packages.Tests.ps1 (they pass -JsonPath, -Dotnet and
+    -BuildProps). Routine: docs/runbooks/security-updates.md.
 #>
 [CmdletBinding()]
 param(
     # Read this saved `dotnet list ... --format json` output instead of running dotnet (tests).
     [string] $JsonPath,
     [string] $BuildProps = (Join-Path (Split-Path -Parent $PSScriptRoot) 'Directory.Build.props'),
-    [string] $Solution = (Join-Path (Split-Path -Parent $PSScriptRoot) 'FinGuard.slnx')
+    [string] $Solution = (Join-Path (Split-Path -Parent $PSScriptRoot) 'FinGuard.slnx'),
+    # The dotnet command to run (tests pass a stub script).
+    [string] $Dotnet = 'dotnet'
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $lines = [System.Collections.Generic.List[string]]::new()
+$blocking = 0; $warnings = 0; $suppressedCount = 0
 function Finish([int] $code, [string] $headline) {
-    $text = @("### Vulnerable NuGet packages", '', $headline) + $lines
+    $verdict = if ($code) { 'FAIL' } else { 'PASS' }
+    $result = "RESULT: $verdict ($blocking blocking, $warnings warnings, $suppressedCount suppressed)"
+    $text = @("### Vulnerable NuGet packages", '', $headline) + $lines + @('', $result)
     $text | ForEach-Object { Write-Host $_ }
     if ($env:GITHUB_STEP_SUMMARY) { $text | Add-Content -Path $env:GITHUB_STEP_SUMMARY }
     exit $code
@@ -36,13 +43,16 @@ function Finish([int] $code, [string] $headline) {
 if ($JsonPath) {
     $raw = Get-Content -Raw -Path $JsonPath
 } else {
-    $raw = (& dotnet list $Solution package --vulnerable --include-transitive --format json 2>&1) -join "`n"
+    $raw = (& $Dotnet list $Solution package --vulnerable --include-transitive --format json 2>&1) -join "`n"
     if ($LASTEXITCODE -ne 0) {
         $lines.Add('```'); $lines.Add($raw); $lines.Add('```')
         Finish 1 "FAIL: ``dotnet list package --vulnerable`` failed (exit $LASTEXITCODE); is the NuGet source reachable? Failing closed."
     }
 }
 
+if ([string]::IsNullOrWhiteSpace($raw)) {
+    Finish 1 'FAIL: `dotnet list package --vulnerable` printed nothing. Failing closed.'
+}
 try { $report = $raw | ConvertFrom-Json -AsHashtable } catch { $report = $null }
 if ($report -isnot [hashtable] -or -not $report.ContainsKey('projects')) {
     Finish 1 'FAIL: the output of `dotnet list package --vulnerable` is not the expected JSON. Failing closed.'
@@ -56,7 +66,6 @@ if ($problems) {
 
 $suppressed = @(([xml](Get-Content -Raw -Path $BuildProps)).SelectNodes('//NuGetAuditSuppress') | ForEach-Object { $_.Include })
 
-$blocking = 0
 $found = foreach ($project in $report['projects']) {
     foreach ($framework in @($project['frameworks'] | Where-Object { $_ })) {
         foreach ($package in @($framework['topLevelPackages']) + @($framework['transitivePackages']) | Where-Object { $_ }) {
@@ -73,10 +82,10 @@ $found = foreach ($project in $report['projects']) {
 }
 foreach ($item in $found) {
     $entry = "$($item.Package) ($($item.Severity), $($item.Url)) in $($item.Project)"
-    if ($suppressed -contains $item.Url) { $lines.Add("- suppressed (NuGetAuditSuppress): $entry") }
+    if ($suppressed -contains $item.Url) { $lines.Add("- suppressed (NuGetAuditSuppress): $entry"); $suppressedCount++ }
     elseif ($item.Severity -in 'High', 'Critical') { $lines.Add("- ERROR: $entry"); $blocking++ }
-    else { $lines.Add("- warning: $entry") }
+    else { $lines.Add("- warning: $entry"); $warnings++ }
 }
 
-if ($blocking) { Finish 1 "FAIL: $blocking High or Critical advisory finding(s). Fix: docs/runbooks/vps-deploy.md." }
+if ($blocking) { Finish 1 "FAIL: $blocking High or Critical advisory finding(s). Fix: docs/runbooks/security-updates.md." }
 Finish 0 'PASS: no High or Critical advisories.'
