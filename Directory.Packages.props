@@ -112,5 +112,8 @@
          Microsoft.IdentityModel.Tokens 8.19.2 (via JwtBearer), not from MicrosoftNet10Version: with 10.0.16 and no pin
          it still resolves 10.0.2 (D-518). Drop it once `dotnet nuget why` shows >= 10.0.16 without it. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- Transitive pin: GHSA-r5w3-c3gf-w53h / CVE-2026-142212 (High), fixed in 18.1.2 (D-521). Drop it once
+         `dotnet nuget why` shows >= 18.1.2 without it. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

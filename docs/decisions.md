@@ -3,6 +3,22 @@
 Paste this file into the Claude Project knowledge and update it at the end of every session
 ("Decisions delta"). Newest delta first.
 
+## Delta 2026-12-22 (session 60: security fix GHSA-r5w3-c3gf-w53h / CVE-2026-142212)
+
+Branch `fix/yamldotnet-ghsa-r5w3`. Maintenance, no brief file. High: stack exhaustion in YamlDotNet before 18.1.2 when
+loading a crafted YAML document. NuGetAudit failed restore (NU1903) on PR #69, a docs-only change.
+
+### Decisions (session 60)
+| ID | Decision | Notes |
+| --- | --- | --- |
+| D-521 | Security fix: transitive pin `YamlDotNet` 18.1.2 (was 18.1.0) in "Security pins". It arrives through `Aspire.Hosting` 17.0.1 and `KubernetesClient` 19.0.2, only in `FinGuard.AppHost` and `FinGuard.AppHost.Tests`; the Api does not reference it. Drop the pin once the parents resolve 18.1.2 or later without it | https://github.com/advisories/GHSA-r5w3-c3gf-w53h. Rejected: `NuGetAuditSuppress` (a fix exists, D-516) |
+
+### Results
+- `dotnet restore` clean; vulnerable-package guard `RESULT: PASS (0 blocking, 0 warnings, 0 suppressed)`.
+- `dotnet format --verify-no-changes` clean; Release build 0 warnings; 865 tests passed (0 failed, 0 skipped).
+- `scripts/compose-publish.ps1`: `deploy/compose/docker-compose.yaml` unchanged.
+- `scripts/compose-smoke.ps1`: both images built, 12 PASS.
+
 ## Delta 2026-12-13 (session 59: Aspire 17.0.1 patch)
 
 Branch `chore/aspire-17-0-1`. Maintenance, no brief file. Aspire 17.0.1 (patch, released 2026-12-04).
