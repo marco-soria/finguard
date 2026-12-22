@@ -1,5 +1,8 @@
 # Joint VPS deployment contract — FinGuard + VestAlign (v5)
 
+Superseded (2026-12-22) by marco-soria/marcosoria-infra docs/app-platform-contract.md (v6). This file is kept as the
+Phase 6 record; its 'Open for Phase 6' list was resolved there.
+
 **v5, final for Phase 6** (2026-12-09, FinGuard Brief #32): both apps are live on the VPS and deployed by CI (D-510,
 D-513). FinGuard's status table below is final; later changes belong to each app's own records.
 
