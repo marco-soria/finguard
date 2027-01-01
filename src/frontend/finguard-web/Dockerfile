@@ -1,7 +1,7 @@
 # The web entry container (ADR-0022, D-453): the SPA, /api forwarding to the Api, security headers and the runtime
 # config written at start. Build context: this folder. Base images pinned by digest; Dependabot proposes updates.
 
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 WORKDIR /src
 # pnpm at the version in package.json's packageManager field.
 RUN corepack enable
