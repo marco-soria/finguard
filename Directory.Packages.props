@@ -3,14 +3,14 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- Resolved on 2026-11-24 on NuGet. Stable versions only. -->
-    <AspireVersion>17.0.1</AspireVersion>
+    <AspireVersion>17.0.2</AspireVersion>
     <!-- No stable 17.0.1 exists for CommunityToolkit.Aspire.Hosting.Ollama (17.0.0 newest on 2026-12-13); move it back
          to AspireVersion when the toolkit ships a matching patch (D-520). -->
-    <AspireOllamaHostingVersion>17.0.0</AspireOllamaHostingVersion>
+    <AspireOllamaHostingVersion>17.0.2</AspireOllamaHostingVersion>
     <!-- 17.0.0 needs Microsoft.Extensions.AI >= 11.0.0, which pulls .NET 11 abstractions into net10.0; 13.6.1 needs
          >= 10.6.0 and has no Aspire dependencies. Move to AspireVersion with the move to .NET 11 (R-51, D-290). -->
     <OllamaClientVersion>13.6.1</OllamaClientVersion>
-    <WolverineVersion>6.65.1</WolverineVersion>
+    <WolverineVersion>6.68.5</WolverineVersion>
     <!-- Latest stable 10.x; the 11.x line targets .NET 11 and is out of scope for net10.0. -->
     <MicrosoftNet10Version>10.0.16</MicrosoftNet10Version>
   </PropertyGroup>
@@ -68,7 +68,7 @@
     <!-- First-party OpenAPI 3.1 generator (D-303). -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(MicrosoftNet10Version)" />
     <!-- Exact pin: frequent patch releases (D-303). 3.x is the current stable line; net10.0 target, no dependencies. -->
-    <PackageVersion Include="Scalar.AspNetCore" Version="3.3.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.6.0" />
   </ItemGroup>
   <ItemGroup Label="Auth and config">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="$(MicrosoftNet10Version)" />
@@ -76,20 +76,20 @@
     <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
   </ItemGroup>
   <ItemGroup Label="Observability">
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
     <PackageVersion Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
   </ItemGroup>
   <ItemGroup Label="AI">
-    <PackageVersion Include="Microsoft.Agents.AI" Version="1.28.0" />
+    <PackageVersion Include="Microsoft.Agents.AI" Version="1.29.0" />
     <!-- 10.11.0 matches Microsoft.Agents.AI 1.28.0; 11.0.0 pulls .NET 11 Microsoft.Extensions.* abstractions into net10.0. -->
-    <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.0" />
+    <PackageVersion Include="Microsoft.Extensions.AI" Version="11.0.1" />
     <!-- Foundry chat client (ADR-0020): same 10.11.0 line; it needs OpenAI >= 2.14.0. Azure.AI.OpenAI is not used: its
          latest stable (2.1.0) pins OpenAI 2.1.0 (R-65). 11.x pulls .NET 11 abstractions into net10.0. -->
-    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.0" />
+    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
     <PackageVersion Include="OpenAI" Version="2.14.0" />
   </ItemGroup>
   <ItemGroup Label="Analyzers">
@@ -97,7 +97,7 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
   </ItemGroup>
   <ItemGroup Label="Tests">
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Builds the AppHost model in publish mode without starting anything (ADR-0017). -->
     <PackageVersion Include="Aspire.Hosting.Testing" Version="$(AspireVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(MicrosoftNet10Version)" />
